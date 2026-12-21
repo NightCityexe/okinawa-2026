@@ -576,6 +576,7 @@ ul.tips li::marker,ol.tips li::marker{color:var(--sea)}
 .gallery img:hover{transform:scale(1.03)}
 .lcard{
   display:flex;gap:10px;
+  max-width:100%;min-width:0;
   border:1px solid var(--line);
   border-radius:14px;overflow:hidden;
   margin-top:10px;text-decoration:none;color:inherit;
@@ -747,6 +748,7 @@ dialog{
   padding:0;
   width:min(560px,94vw);
   max-height:88dvh;
+  overflow-x:hidden;
   color:var(--ink);
   background:var(--surface);
   box-shadow:0 24px 60px -12px rgba(7,35,52,.42);
@@ -756,15 +758,17 @@ dialog::backdrop{
   backdrop-filter:blur(5px);
   -webkit-backdrop-filter:blur(5px);
 }
-dialog form{padding:20px;display:grid;gap:12px}
+dialog form{padding:20px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+dialog form>*{min-width:0}
 dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two>*{min-width:0}
 .chk{display:flex;align-items:center;gap:8px;font-size:.9rem;font-weight:600;color:var(--ink);margin:0}
 .chk input{width:20px;height:20px;accent-color:var(--sea)}
-.attach{border:1.5px dashed var(--line-s);border-radius:16px;padding:12px;background:var(--surface-2)}
+.attach{border:1.5px dashed var(--line-s);border-radius:16px;padding:12px;background:var(--surface-2);min-width:0;max-width:100%}
 .attach h3{margin:0 0 8px;font-size:.88rem;color:var(--ink)}
-.inline{display:flex;gap:8px}.inline input{flex:1}
-.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.thumb,.lrow{position:relative}.lrow{margin-top:8px}
+.inline{display:flex;gap:8px;min-width:0}.inline input{flex:1;min-width:0}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.thumb,.lrow{position:relative;min-width:0;max-width:100%}.lrow{margin-top:8px}
 .thumb button,.lrow button.x{
   position:absolute;top:-7px;right:-7px;width:26px;height:26px;
   border-radius:50%;border:2px solid var(--surface);
