@@ -952,13 +952,15 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
       <h2><span class="sec-ico">🏨</span>里士滿酒店那霸久茂地</h2>
       <button class="btn ghost sm" type="button" id="editHotel">✏️ 編輯</button>
     </div>
-    <div class="hotel-sub">リッチモンドホテル那覇久茂地 · 3 晚</div>
+    <div class="hotel-sub">リッチモンドホテル那覇久茂地 · 3 晚 · 2026/7 翻新開幕</div>
     <div class="kv">
       <b>入住日期</b><span>2026/12/26（六）</span>
       <b>退房日期</b><span>2026/12/29（二）</span>
       <b>Check-in</b><span id="ciView"></span>
       <b>Check-out</b><span id="coView"></span>
+      <b>付款狀態</b><span><span class="tag ok">已付款</span> ¥39,769（1 間 × 3 晚含稅）<div class="muted" style="font-size:.78rem;margin-top:2px">入住時可能由飯店現場另收城市住宿稅</div></span>
       <b>訂房備註</b><span id="hnView"></span>
+      <b>飯店地址</b><span>〒900-0015 沖縄県那覇市久茂地2-23-12 <a href="https://www.google.com/maps/search/?api=1&query=%E6%B2%96%E7%B8%84%E7%9C%8C%E9%82%A3%E8%A6%87%E5%B8%82%E4%B9%85%E8%8C%82%E5%9C%B02-23-12" target="_blank" rel="noopener noreferrer" class="tag" style="text-decoration:none;margin-left:4px">📍 地圖導航</a></span>
       <b>最近車站</b><span>ゆいレール 美栄橋站，步行約 2–3 分</span>
       <b>機場交通</b><span>那覇空港站搭單軌至美栄橋（約 15 分，320 円）</span>
     </div>
@@ -1145,7 +1147,7 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 
 <dialog id="hotelDlg"><form method="dialog" id="hotelForm"><h2>編輯住宿資訊</h2>
 <div class="two"><div><label for="hCi">Check-in 時間</label><input id="hCi" type="time"></div><div><label for="hCo">Check-out 時間</label><input id="hCo" type="time"></div></div>
-<div><label for="hNote">訂房備註</label><input id="hNote" maxlength="100"></div>
+<div><label for="hNote">訂房備註</label><input id="hNote" maxlength="200" placeholder="例：訂單編號、房型（僅存私人雲端）"></div>
 <div class="toolbar" style="margin:4px 0 0"><button class="btn" type="submit" style="flex:1">儲存</button><button class="btn ghost" type="button" id="hotelCancel">取消</button></div></form></dialog>
 
 <dialog id="imgView" aria-label="圖片預覽"><button class="btn sm cl" type="button" id="imgViewClose">關閉 ✕</button><img id="imgViewImg" alt="行程圖片"></dialog>

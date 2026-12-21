@@ -102,8 +102,8 @@ document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()
 if($("#syncChip"))$("#syncChip").addEventListener("click",()=>goPage("p5"));
 
 /* ===== 住宿 ===== */
-function renderHotel(){const w='<span class="tag warn">待確認</span>';$("#ciView").innerHTML=st.info.ci?esc(st.info.ci):w;$("#coView").innerHTML=st.info.co?esc(st.info.co):w;$("#hnView").innerHTML=st.info.note?esc(st.info.note):"—"}
-$("#editHotel").addEventListener("click",()=>{$("#hCi").value=st.info.ci||"";$("#hCo").value=st.info.co||"";$("#hNote").value=st.info.note||"";$("#hotelDlg").showModal()});
+function renderHotel(){$("#ciView").textContent=st.info.ci?st.info.ci:"14:00 後";$("#coView").textContent=st.info.co?st.info.co:"11:00 前";$("#hnView").innerHTML=st.info.note?esc(st.info.note):'<span class="muted">點右上角「✏️ 編輯」可填寫私人訂單編號（僅白名單帳號可見）</span>'}
+$("#editHotel").addEventListener("click",()=>{$("#hCi").value=st.info.ci||"14:00";$("#hCo").value=st.info.co||"11:00";$("#hNote").value=st.info.note||"";$("#hotelDlg").showModal()});
 $("#hotelCancel").addEventListener("click",()=>$("#hotelDlg").close());
 $("#hotelForm").addEventListener("submit",e=>{e.preventDefault();st.info={ci:$("#hCi").value,co:$("#hCo").value,note:$("#hNote").value.trim(),u:Date.now()};save();put("info",st.info);renderHotel();$("#hotelDlg").close()});
 
