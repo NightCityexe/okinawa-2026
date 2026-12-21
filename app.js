@@ -101,27 +101,44 @@ const goPage=id=>{document.querySelectorAll("nav button").forEach(x=>x.classList
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.page)));
 if($("#syncChip"))$("#syncChip").addEventListener("click",()=>goPage("p5"));
 
+/* ===== 24 小時制時間輸入工具 ===== */
+function normTime(v){
+ const s=String(v||"").trim().replace(/[：.]/g,":");
+ if(!s)return "";
+ let h,m;
+ if(s.includes(":")){const p=s.split(":");h=p[0].replace(/\D/g,"");m=(p[1]||"0").replace(/\D/g,"").slice(0,2)}
+ else{const d=s.replace(/\D/g,"");if(d.length<=2){h=d;m="00"}else if(d.length===3){h=d[0];m=d.slice(1)}else{h=d.slice(0,2);m=d.slice(2,4)}}
+ let hi=parseInt(h,10),mi=parseInt(m,10);
+ if((!isFinite(hi)||hi>23)&&s.replace(/\D/g,"").length===3){const d=s.replace(/\D/g,"");hi=parseInt(d[0],10);mi=parseInt(d.slice(1),10)}
+ if(!isFinite(hi)||!isFinite(mi)||hi<0||hi>23||mi<0||mi>59)return null;
+ return String(hi).padStart(2,"0")+":"+String(mi).padStart(2,"0")}
+document.querySelectorAll(".time-in").forEach(el=>{
+ el.addEventListener("input",()=>{
+  const v=el.value.replace(/[：.]/g,":");
+  if(v.includes(":")){const [a,b=""]=v.split(":");el.value=a.replace(/\D/g,"").slice(0,2)+":"+b.replace(/\D/g,"").slice(0,2);return}
+  const d=v.replace(/\D/g,"").slice(0,4);
+  el.value=d.length>2?d.slice(0,2)+":"+d.slice(2):d});
+ el.addEventListener("blur",()=>{const n=normTime(el.value);if(n)el.value=n})});
+
 /* ===== 住宿 ===== */
 function renderHotel(){$("#ciView").textContent=st.info.ci?st.info.ci:"14:00 後";$("#coView").textContent=st.info.co?st.info.co:"11:00 前";$("#hnView").innerHTML=st.info.note?esc(st.info.note):'<span class="muted">點右上角「✏️ 編輯」可填寫私人訂單編號（僅白名單帳號可見）</span>'}
 $("#editHotel").addEventListener("click",()=>{$("#hCi").value=st.info.ci||"14:00";$("#hCo").value=st.info.co||"11:00";$("#hNote").value=st.info.note||"";$("#hotelDlg").showModal()});
 $("#hotelCancel").addEventListener("click",()=>$("#hotelDlg").close());
-$("#hotelForm").addEventListener("submit",e=>{e.preventDefault();st.info={ci:$("#hCi").value,co:$("#hCo").value,note:$("#hNote").value.trim(),u:Date.now()};save();put("info",st.info);renderHotel();$("#hotelDlg").close()});
+$("#hotelForm").addEventListener("submit",e=>{e.preventDefault();const ci=normTime($("#hCi").value),co=normTime($("#hCo").value);if(ci===null||co===null){alert("時間請輸入 24 小時制（00:00–23:59）");return}st.info={ci:ci||"",co:co||"",note:$("#hNote").value.trim(),u:Date.now()};save();put("info",st.info);renderHotel();$("#hotelDlg").close()});
 
 /* ===== 每日行程 ===== */
-let cur=0,editMode=false,editing=null,dLinks=[],dImgs=[],pend={};
+let cur=0,editing=null,dLinks=[],dImgs=[],pend={};
 const startOf=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||"");return m?m[1]*60+ +m[2]:9999};
 function renderDays(){const d=DAYS[cur];const info=st.dayinfo[d.id]&&!st.dayinfo[d.id].deleted?st.dayinfo[d.id]:d;
  $("#dayTabs").innerHTML=DAYS.map((x,i)=>`<button type="button" class="${i===cur?"active":""}" data-i="${i}" role="tab"><b>${x.id}</b><span>${x.date}（${x.wd}）</span></button>`).join("");
  $("#dayTabs").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{cur=+b.dataset.i;renderDays()}));
- $("#daySummary").innerHTML=`<h2>${d.id} · 2026/${d.date}（${d.wd}）</h2><div class="day-theme">${esc(info.theme)}</div><div class="day-stay">🏨 ${esc(info.stay)}</div>`;
+ $("#daySummary").innerHTML=`<div class="day-summary-head"><h2>${d.id} · 2026/${d.date}（${d.wd}）</h2><button type="button" class="btn ghost sm" id="editDay">✏️ 主題／住宿</button></div><div class="day-theme">${esc(info.theme)}</div><div class="day-stay">🏨 ${esc(info.stay)}</div>`;
+ $("#editDay").addEventListener("click",()=>{const i=st.dayinfo[d.id]||d;$("#dTheme").value=i.theme||"";$("#dStay").value=i.stay||"";$("#dayDlg").showModal()});
  const stops=live("itin").filter(x=>x.day===d.id).sort((a,b)=>startOf(a.t)-startOf(b.t));
- const tl=$("#timeline");tl.classList.toggle("editing",editMode);
- tl.innerHTML=(stops.length?stops.map(s=>`<div class="stop ${s.move?"move":""}"><div class="stop-top"><span class="time">${esc(s.t)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}</div><div class="title">${esc(s.title)}</div><div class="badges"><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span></div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}<div class="edit-actions"><button type="button" class="btn ghost sm" data-se="${s.id}">編輯</button><button type="button" class="btn danger sm" data-sd="${s.id}">刪除</button></div></div>`).join(""):`<div class="stop muted">這天還沒有行程。</div>`)+`<div class="stop stay"><div class="title" style="margin:0">🏨 今晚住宿：${esc(info.stay)}</div></div>`;
+ const tl=$("#timeline");
+ tl.innerHTML=(stops.length?stops.map(s=>`<div class="stop ${s.move?"move":""}"><div class="stop-top"><div class="stop-top-l"><span class="time">${esc(s.t)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}</div><button type="button" class="stop-edit-btn" data-se="${s.id}" aria-label="編輯此站">✏️ 編輯</button></div><div class="title">${esc(s.title)}</div><div class="badges"><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span></div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}</div>`).join(""):`<div class="stop muted">這天還沒有行程。</div>`)+`<div class="stop stay"><div class="title" style="margin:0">🏨 今晚住宿：${esc(info.stay)}</div></div>`;
  hydrate(tl);
- tl.querySelectorAll("[data-se]").forEach(b=>b.addEventListener("click",()=>openStop(st.itin[b.dataset.se])));
- tl.querySelectorAll("[data-sd]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除這一站？")){remove("itin",b.dataset.sd);renderDays()}}));
- $("#toggleEdit").textContent=editMode?"✅ 完成編輯":"✏️ 編輯行程";$("#addStop").hidden=!editMode;$("#editDay").hidden=!editMode}
-$("#toggleEdit").addEventListener("click",()=>{editMode=!editMode;renderDays()});
+ tl.querySelectorAll("[data-se]").forEach(b=>b.addEventListener("click",()=>openStop(st.itin[b.dataset.se])))}
 $("#sMode").addEventListener("change",()=>{$("#sModeCustomWrap").hidden=$("#sMode").value!=="__custom"});
 function renderAttach(){
  $("#sLinks").innerHTML=dLinks.map((L,i)=>`<div class="lrow">${linkCard(L)}<button type="button" class="x" data-lx="${i}" aria-label="移除">✕</button><input data-lt="${i}" value="${esc(L.title)}" maxlength="120" placeholder="自訂標題"></div>`).join("");
@@ -139,7 +156,7 @@ $("#sImgFile").addEventListener("change",async e=>{const fs=[...e.target.files].
  for(const f of fs){try{const d=await compress(f);const id="img_"+uid();pend[id]=d;dImgs.push({id})}catch(x){bad=1}}
  $("#sImgMsg").textContent=bad?"有圖片讀不到（HEIC 請改用 JPG）":"";renderAttach()});
 $("#sImgUrlAdd").addEventListener("click",()=>{const u=safeUrl($("#sImgUrl").value.trim());if(!u){$("#sImgMsg").textContent="請貼上 http 或 https 開頭的圖片網址";return}dImgs.push({id:"url_"+uid(),url:u});$("#sImgUrl").value="";$("#sImgMsg").textContent="";renderAttach()});
-function openStop(s){editing=s?s.id:null;$("#stopDlgTitle").textContent=s?"編輯行程":"新增一站";$("#stopMsg").textContent="";
+function openStop(s){editing=s?s.id:null;$("#stopDlgTitle").textContent=s?"編輯行程":"新增一站";$("#stopMsg").textContent="";$("#stopDel").hidden=!s;
  const m=/^(\d{1,2}:\d{2})\D*(\d{1,2}:\d{2})?/.exec(s?s.t:"");const p=x=>x?x.padStart(5,"0"):"";
  $("#sStart").value=m?p(m[1]):"";$("#sEnd").value=m&&m[2]?p(m[2]):"";
  $("#sTitle").value=s?s.title:"";$("#sDur").value=s?s.dur:"";$("#sDetail").value=s?s.detail:"";$("#sNote").value=s?s.note:"";$("#sMove").checked=s?!!s.move:false;
@@ -148,15 +165,19 @@ function openStop(s){editing=s?s.id:null;$("#stopDlgTitle").textContent=s?"編�
  ["#sLinkMsg","#sImgMsg"].forEach(x=>$(x).textContent="");$("#sLinkUrl").value="";$("#sImgUrl").value="";renderAttach();$("#stopDlg").showModal()}
 $("#addStop").addEventListener("click",()=>openStop(null));
 $("#stopCancel").addEventListener("click",()=>$("#stopDlg").close());
-$("#stopForm").addEventListener("submit",async e=>{e.preventDefault();const a=$("#sStart").value,b=$("#sEnd").value,title=$("#sTitle").value.trim();
- if(!a||!title){$("#stopMsg").textContent="請填開始時間和行程名稱";return}if(b&&b<a){$("#stopMsg").textContent="結束時間不能早於開始時間";return}
+$("#stopDel").addEventListener("click",()=>{if(editing&&confirm("確定刪除這一站？")){remove("itin",editing);$("#stopDlg").close();renderDays()}});
+$("#stopForm").addEventListener("submit",async e=>{e.preventDefault();const a=normTime($("#sStart").value),b=normTime($("#sEnd").value),title=$("#sTitle").value.trim();
+ if(!a){$("#stopMsg").textContent="開始時間請輸入 24 小時制（00:00–23:59，例如 08:30）";return}
+ if(b===null){$("#stopMsg").textContent="結束時間請輸入 24 小時制（00:00–23:59，例如 14:30）";return}
+ if(!title){$("#stopMsg").textContent="請填行程名稱";return}
+ if(b&&b<a){$("#stopMsg").textContent="結束時間不能早於開始時間";return}
  if($("#sLinkUrl").value.trim()){$("#stopMsg").textContent="網址欄還有內容，請先按「加入」或清空";return}
+ $("#sStart").value=a;if(b)$("#sEnd").value=b;
  let mode=$("#sMode").value;if(mode==="__custom")mode=$("#sModeCustom").value.trim()||"其他";const id=editing||uid();
  await Promise.all(Object.entries(pend).filter(([k])=>dImgs.some(i=>i.id===k)).map(([k,v])=>putImg(k,v)));
  const prev=st.itin[id];if(prev&&prev.imgs)prev.imgs.forEach(i=>{if(!i.url&&!dImgs.some(n=>n.id===i.id)){idb.del(i.id).catch(()=>{});if(auth)fbFetch(`tripimg/${FB_CODE}/${i.id}`,{method:"DELETE"}).catch(()=>{})}});
  commit("itin",{id,day:DAYS[cur].id,t:b?`${a}–${b}`:`${a}–`,title,mode,dur:$("#sDur").value.trim(),detail:$("#sDetail").value.trim(),note:$("#sNote").value.trim(),move:$("#sMove").checked,links:dLinks,imgs:dImgs});
  $("#stopDlg").close();renderDays()});
-$("#editDay").addEventListener("click",()=>{const d=DAYS[cur];const i=st.dayinfo[d.id]||d;$("#dTheme").value=i.theme||"";$("#dStay").value=i.stay||"";$("#dayDlg").showModal()});
 $("#dayCancel").addEventListener("click",()=>$("#dayDlg").close());
 $("#dayForm").addEventListener("submit",e=>{e.preventDefault();commit("dayinfo",{id:DAYS[cur].id,theme:$("#dTheme").value.trim(),stay:$("#dStay").value.trim()||"—"});$("#dayDlg").close();renderDays()});
 $("#resetItin").addEventListener("click",()=>{if(!confirm("確定還原成預設行程？新增或修改的行程會被刪除（旅伴也會同步）。"))return;

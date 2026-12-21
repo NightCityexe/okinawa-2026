@@ -426,7 +426,8 @@ ul.tips li::marker,ol.tips li::marker{color:var(--sea)}
   padding:16px 18px;
   border-left:4px solid var(--sea);
 }
-.day-summary h2{margin:0 0 4px;font-size:1.06rem}
+.day-summary-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.day-summary h2{margin:0;font-size:1.06rem}
 .day-summary .day-theme{font-size:.94rem;font-weight:600;color:var(--ink-2)}
 .day-summary .day-stay{
   display:inline-flex;align-items:center;gap:5px;
@@ -441,6 +442,7 @@ ul.tips li::marker,ol.tips li::marker{color:var(--sea)}
   position:relative;
   margin-left:10px;
   padding-left:22px;
+  padding-bottom:68px;
 }
 .timeline::before{
   content:"";
@@ -484,9 +486,39 @@ ul.tips li::marker,ol.tips li::marker{color:var(--sea)}
   align-items:center;
   justify-content:space-between;
   gap:8px;
-  flex-wrap:wrap;
   margin-bottom:4px;
 }
+.stop-top-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.stop-edit-btn{
+  appearance:none;
+  border:1px solid var(--line);
+  background:var(--surface-2);
+  color:var(--sea-d);
+  border-radius:10px;
+  padding:4px 10px;
+  min-height:32px;
+  font:inherit;
+  font-size:.76rem;
+  font-weight:700;
+  cursor:pointer;
+  flex:0 0 auto;
+  display:inline-flex;align-items:center;gap:4px;
+  transition:background .15s ease,transform .12s ease;
+}
+.stop-edit-btn:hover{background:var(--sea-l)}
+.stop-edit-btn:active{transform:scale(.95)}
+.fab{
+  position:fixed;
+  right:24px;
+  bottom:28px;
+  z-index:35;
+  border-radius:999px;
+  padding:12px 18px;
+  min-height:48px;
+  font-size:.92rem;
+  box-shadow:0 10px 24px -6px rgba(11,110,153,.55),0 2px 6px rgba(0,0,0,.12);
+}
+.time-in{font-variant-numeric:tabular-nums;letter-spacing:.04em}
 .stop .time{
   font-weight:800;
   font-size:.86rem;
@@ -779,6 +811,7 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
   }
   main{padding:12px 12px 24px}
   .card{padding:15px;border-radius:20px}
+  .fab{right:14px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 14px);padding:11px 16px}
   .flight .t{font-size:1.52rem}
   .kv{grid-template-columns:78px 1fr;gap:7px 10px}
   form.row{grid-template-columns:1fr}
@@ -992,12 +1025,8 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 <section class="page" id="p2">
   <div class="days" id="dayTabs" role="tablist" aria-label="日期"></div>
   <div class="card day-summary" id="daySummary"></div>
-  <div class="toolbar">
-    <button class="btn" type="button" id="toggleEdit">✏️ 編輯行程</button>
-    <button class="btn ghost" type="button" id="addStop" hidden>＋ 新增一站</button>
-    <button class="btn ghost" type="button" id="editDay" hidden>修改主題／住宿</button>
-  </div>
   <div class="timeline" id="timeline"></div>
+  <button class="btn fab" type="button" id="addStop">＋ 新增一站</button>
 </section>
 
 <section class="page" id="p3">
@@ -1093,7 +1122,7 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
     <h2><span class="sec-ico">📖</span>使用教學</h2>
     <h3>1. 編輯行程與資料</h3>
     <ul class="tips">
-      <li><b>每日行程</b>：按「✏️ 編輯行程」→ 每站可「編輯」「刪除」，或「＋ 新增一站」。行程依開始時間自動排序。</li>
+      <li><b>每日行程</b>：每張行程卡右上角直接按「✏️ 編輯」即可修改或刪除，右下角浮動「＋ 新增一站」隨時可新增行程（時間採 24 小時制，直接輸入 4 位數字如 <code>1430</code> 會自動轉成 <code>14:30</code>，並依開始時間自動排序）。</li>
       <li><b>連結與圖片</b>：在編輯視窗貼網址按「加入」會產生預覽卡片；「選圖片」可加照片（自動壓縮），點縮圖放大。</li>
       <li><b>住宿</b>：「航班住宿」→「✏️ 編輯」。</li>
       <li><b>記帳／行李</b>：直接新增、編輯、勾選、刪除，資料自動儲存。</li>
@@ -1121,7 +1150,10 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 
 <dialog id="stopDlg"><form method="dialog" id="stopForm">
 <h2 id="stopDlgTitle">編輯行程</h2>
-<div class="two"><div><label for="sStart">開始時間</label><input id="sStart" type="time" required></div><div><label for="sEnd">結束時間（可空白）</label><input id="sEnd" type="time"></div></div>
+<div class="two">
+  <div><label for="sStart">開始時間（24h）</label><input id="sStart" class="time-in" type="text" inputmode="numeric" maxlength="5" placeholder="例：08:30" required></div>
+  <div><label for="sEnd">結束時間（24h，可空白）</label><input id="sEnd" class="time-in" type="text" inputmode="numeric" maxlength="5" placeholder="例：14:30"></div>
+</div>
 <div><label for="sTitle">行程／景點</label><input id="sTitle" required maxlength="80"></div>
 <div class="two"><div><label for="sMode">交通方式／類型</label><select id="sMode"><option>步行</option><option>巴士</option><option>步行＋巴士</option><option>單軌</option><option>單軌＋巴士</option><option>計程車</option><option>飛機</option><option>參觀</option><option>用餐</option><option>購物</option><option value="__custom">自行輸入…</option></select></div>
 <div><label for="sDur">預計停留／所需時間</label><input id="sDur" maxlength="20" placeholder="例：1.5 小時"></div></div>
@@ -1137,7 +1169,7 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 <div class="muted" id="sImgMsg" aria-live="polite"></div><div class="thumbs" id="sImgs"></div></div>
 <label class="chk"><input type="checkbox" id="sMove"> 這是移動段（時間軸以珊瑚橘色顯示）</label>
 <div class="msg" id="stopMsg" aria-live="polite"></div>
-<div class="toolbar" style="margin:4px 0 0"><button class="btn" type="submit" style="flex:1">儲存</button><button class="btn ghost" type="button" id="stopCancel">取消</button></div>
+<div class="toolbar" style="margin:4px 0 0"><button class="btn" type="submit" style="flex:1">儲存</button><button class="btn danger" type="button" id="stopDel" hidden>刪除</button><button class="btn ghost" type="button" id="stopCancel">取消</button></div>
 </form></dialog>
 
 <dialog id="dayDlg"><form method="dialog" id="dayForm"><h2>修改當日資訊</h2>
@@ -1146,7 +1178,10 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 <div class="toolbar" style="margin:4px 0 0"><button class="btn" type="submit" style="flex:1">儲存</button><button class="btn ghost" type="button" id="dayCancel">取消</button></div></form></dialog>
 
 <dialog id="hotelDlg"><form method="dialog" id="hotelForm"><h2>編輯住宿資訊</h2>
-<div class="two"><div><label for="hCi">Check-in 時間</label><input id="hCi" type="time"></div><div><label for="hCo">Check-out 時間</label><input id="hCo" type="time"></div></div>
+<div class="two">
+  <div><label for="hCi">Check-in（24h）</label><input id="hCi" class="time-in" type="text" inputmode="numeric" maxlength="5" placeholder="14:00"></div>
+  <div><label for="hCo">Check-out（24h）</label><input id="hCo" class="time-in" type="text" inputmode="numeric" maxlength="5" placeholder="11:00"></div>
+</div>
 <div><label for="hNote">訂房備註</label><input id="hNote" maxlength="200" placeholder="例：訂單編號、房型（僅存私人雲端）"></div>
 <div class="toolbar" style="margin:4px 0 0"><button class="btn" type="submit" style="flex:1">儲存</button><button class="btn ghost" type="button" id="hotelCancel">取消</button></div></form></dialog>
 
