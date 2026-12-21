@@ -1,0 +1,191 @@
+(function(){
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test(m)?"🚕":/巴士/.test(m)?"🚌":/購物/.test(m)?"🛍️":/用餐/.test(m)?"🍜":/參觀/.test(m)?"🎫":"🚶";
+const COLS=["exp","pack","itin","dayinfo"];
+const KEY="okinawa2026_v2";
+
+/* ===== 資料 ===== */
+const seedLink=id=>SEED_LINKS[id]?[{url:SEED_LINKS[id][0],title:SEED_LINKS[id][1],desc:"",img:"",site:"transit.yahoo.co.jp"}]:[];
+function seedItin(s,u){DAYS.forEach(d=>{s.dayinfo[d.id]={id:d.id,theme:d.theme,stay:d.stay,u};
+ d.stops.forEach((x,i)=>{const id=`s_${d.id}_${i}`;s.itin[id]={id,day:d.id,t:x.t,title:x.title,mode:x.mode,dur:x.dur||"",detail:x.detail||"",note:x.note||"",move:!!x.move,links:seedLink(id),imgs:[],u}})})}
+function seed(){const s={people:["旅伴 1","旅伴 2"],rate:"",info:{ci:"",co:"",note:"",u:0},exp:{},pack:{},itin:{},dayinfo:{},migr1:1};
+ [["護照","證件文件"],["機票／登機資訊（MM922、MM925）","證件文件"],["訂房確認","證件文件"],["日圓現金（部瀨名只收現金）","證件文件"],["信用卡（感應式）","證件文件"],["手機＋充電線","電子產品"],["行動電源（隨身，不可託運）","電子產品"],["網卡／eSIM","電子產品"],["薄外套","衣物"],["好走的鞋","衣物"],["盥洗用品","盥洗保養"],["常備藥","藥品"]]
+ .forEach(([n,c],i)=>{s.pack["p"+i]={id:"p"+i,name:n,cat:c,done:false,u:0}});seedItin(s,0);return s}
+let st=null;try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!st)st=seed();
+COLS.forEach(k=>st[k]=st[k]||{});st.people=st.people||["旅伴 1","旅伴 2"];st.info=st.info||{ci:"",co:"",note:"",u:0};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){alert("本機儲存空間不足")}};
+if(!st.migr1){Object.keys(SEED_LINKS).forEach(id=>{const o=st.itin[id];if(o&&!o.deleted&&!o.links)o.links=seedLink(id)});st.migr1=1;save()}
+const live=k=>Object.values(st[k]).filter(x=>!x.deleted);
+
+/* ===== 雲端（Firebase REST） ===== */
+let cloud=null;try{cloud=JSON.parse(localStorage.getItem(KEY+"_cloud"))}catch(e){}
+const root=()=>cloud.url.replace(/\/+$/,"");
+const base=()=>`${root()}/trips/${encodeURIComponent(cloud.code)}`;
+const imgBase=()=>`${root()}/tripimg/${encodeURIComponent(cloud.code)}`;
+async function put(path,val){if(!cloud)return;try{const r=await fetch(`${base()}/${path}.json`,{method:"PUT",body:JSON.stringify(val)});if(!r.ok)throw 0;setSync(true)}catch(e){setSync(false,"同步失敗，資料先存在本機，連線恢復後會再同步")}}
+const newer=(a,b)=>!b||(a&&(a.u||0)>(b.u||0));
+function merge(r){if(!r)return;COLS.forEach(k=>{const rk=r[k]||{};Object.keys(rk).forEach(id=>{if(newer(rk[id],st[k][id]))st[k][id]=rk[id]})});
+ if(r.info&&newer(r.info,st.info))st.info=r.info;if(r.people)st.people=r.people;if(r.rate!=null)st.rate=r.rate}
+async function pull(){if(!cloud)return;try{const r=await fetch(`${base()}.json`);if(!r.ok)throw 0;merge(await r.json());save();renderAll();setSync(true)}catch(e){setSync(false,"目前無法連線雲端，先使用本機資料")}}
+async function pushAll(){if(!cloud)return;try{const g=await fetch(`${base()}.json`);if(g.ok){merge(await g.json());save()}
+ const p={people:st.people,rate:st.rate,info:st.info};COLS.forEach(k=>p[k]=st[k]);
+ const r=await fetch(`${base()}.json`,{method:"PATCH",body:JSON.stringify(p)});if(!r.ok)throw 0;setSync(true)}catch(e){setSync(false,"上傳失敗，請檢查資料庫網址與規則")}}
+function setSync(ok,msg){const el=$("#syncState"),bn=$("#syncBanner");
+ if(!cloud){el.className="sync";el.textContent="目前為「本機模式」：資料只存在這台裝置。";bn.style.display="none";return}
+ el.className="sync"+(ok?" on":"");el.textContent=ok?`已連線雲端（代碼：${cloud.code}），約每 8 秒同步一次。`:msg;bn.style.display=ok?"none":"block";bn.textContent=ok?"":msg}
+let timer=null;function startPoll(){clearInterval(timer);if(cloud)timer=setInterval(()=>{if(!document.querySelector("dialog[open]"))pull()},8000)}
+function commit(k,o){o.u=Date.now();st[k][o.id]=o;save();put(`${k}/${o.id}`,o)}
+function remove(k,id){const o=st[k][id];if(o)commit(k,{id,deleted:true,day:o.day})}
+
+/* ===== 圖片（IndexedDB＋雲端） ===== */
+const idb=(()=>{let p=null;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open("okinawa_imgs",1);r.onupgradeneeded=()=>r.result.createObjectStore("img");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+ const tx=(m,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction("img",m);const q=fn(t.objectStore("img"));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+ return{get:k=>tx("readonly",s=>s.get(k)),set:(k,v)=>tx("readwrite",s=>s.put(v,k)),del:k=>tx("readwrite",s=>s.delete(k))}})();
+async function getImg(im){if(im.url)return im.url;let d=null;try{d=await idb.get(im.id)}catch(e){}
+ if(!d&&cloud){try{const r=await fetch(`${imgBase()}/${im.id}.json`);if(r.ok){d=await r.json();if(d)idb.set(im.id,d).catch(()=>{})}}catch(e){}}return d}
+async function putImg(id,data){try{await idb.set(id,data)}catch(e){}if(cloud){try{await fetch(`${imgBase()}/${id}.json`,{method:"PUT",body:JSON.stringify(data)})}catch(e){}}}
+function compress(f){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",0.72))};im.onerror=()=>rej(0);im.src=fr.result};fr.onerror=()=>rej(0);fr.readAsDataURL(f)})}
+const imgTag=im=>`<img data-img='${esc(JSON.stringify(im.url?{url:im.url}:{id:im.id}))}' alt="行程圖片" loading="lazy">`;
+function hydrate(el){el.querySelectorAll("img[data-img]").forEach(async i=>{const s=await getImg(JSON.parse(i.dataset.img));if(s)i.src=s;else i.alt="圖片尚未同步";
+ i.onerror=()=>{i.style.display="none"};i.onclick=()=>{if(i.src){$("#imgViewImg").src=i.src;$("#imgView").showModal()}}})}
+$("#imgViewClose").addEventListener("click",()=>$("#imgView").close());
+$("#imgView").addEventListener("click",e=>{if(e.target.id!=="imgViewClose")$("#imgView").close()});
+
+/* ===== 連結預覽 ===== */
+const safeUrl=u=>{try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.href:null}catch(e){return null}};
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return ""}};
+const ytId=u=>{const m=/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/.exec(u);return m?m[1]:null};
+const isMap=u=>/(google\.[^/]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/.test(u);
+async function preview(url){const L={url,title:isMap(url)?"Google 地圖":"",desc:"",img:"",site:host(url)};
+ const y=ytId(url);if(y)L.img=`https://img.youtube.com/vi/${y}/hqdefault.jpg`;
+ try{const c=new AbortController();const t=setTimeout(()=>c.abort(),9000);
+  const j=await (await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`,{signal:c.signal})).json();clearTimeout(t);
+  if(j&&j.status==="success"&&j.data){const d=j.data;L.title=(d.title||L.title).slice(0,120);L.desc=(d.description||"").slice(0,200);L.img=L.img||(d.image&&d.image.url)||(d.logo&&d.logo.url)||"";if(d.publisher)L.site=String(d.publisher).slice(0,60)}else L.fail=1}catch(e){L.fail=1}
+ return L}
+function linkCard(L){const u=safeUrl(L.url);if(!u)return"";const ic=isMap(u)?"📍":/transit\.yahoo/.test(u)?"🚌":"🔗";
+ const bg=L.img&&safeUrl(L.img)?`style="background-image:url('${esc(L.img)}')"`:"";
+ return `<a class="lcard" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><div class="lim" ${bg}>${bg?"":ic}</div><div class="lbody"><div class="lt">${esc(L.title||host(u))}</div>${L.desc?`<div class="ld">${esc(L.desc)}</div>`:""}<div class="ls"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host(u))}&sz=32" alt="" onerror="this.remove()">${esc(L.site||host(u))}</div></div></a>`}
+
+/* ===== 分頁 ===== */
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));
+ document.querySelectorAll("section.page").forEach(p=>p.classList.toggle("active",p.id===b.dataset.page));window.scrollTo({top:0})}));
+
+/* ===== 住宿 ===== */
+function renderHotel(){const w='<span class="tag warn">待確認</span>';$("#ciView").innerHTML=st.info.ci?esc(st.info.ci):w;$("#coView").innerHTML=st.info.co?esc(st.info.co):w;$("#hnView").innerHTML=st.info.note?esc(st.info.note):"—"}
+$("#editHotel").addEventListener("click",()=>{$("#hCi").value=st.info.ci||"";$("#hCo").value=st.info.co||"";$("#hNote").value=st.info.note||"";$("#hotelDlg").showModal()});
+$("#hotelCancel").addEventListener("click",()=>$("#hotelDlg").close());
+$("#hotelForm").addEventListener("submit",e=>{e.preventDefault();st.info={ci:$("#hCi").value,co:$("#hCo").value,note:$("#hNote").value.trim(),u:Date.now()};save();put("info",st.info);renderHotel();$("#hotelDlg").close()});
+
+/* ===== 每日行程 ===== */
+let cur=0,editMode=false,editing=null,dLinks=[],dImgs=[],pend={};
+const startOf=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||"");return m?m[1]*60+ +m[2]:9999};
+function renderDays(){const d=DAYS[cur];const info=st.dayinfo[d.id]&&!st.dayinfo[d.id].deleted?st.dayinfo[d.id]:d;
+ $("#dayTabs").innerHTML=DAYS.map((x,i)=>`<button type="button" class="${i===cur?"active":""}" data-i="${i}" role="tab"><b>${x.id}</b><span>${x.date}（${x.wd}）</span></button>`).join("");
+ $("#dayTabs").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{cur=+b.dataset.i;renderDays()}));
+ $("#daySummary").innerHTML=`<h2>${d.id}｜2026/${d.date}（${d.wd}）</h2><div>${esc(info.theme)}</div><div class="muted">🏨 住宿：${esc(info.stay)}</div>`;
+ const stops=live("itin").filter(x=>x.day===d.id).sort((a,b)=>startOf(a.t)-startOf(b.t));
+ const tl=$("#timeline");tl.classList.toggle("editing",editMode);
+ tl.innerHTML=(stops.length?stops.map(s=>`<div class="stop ${s.move?"move":""}"><div class="time">${esc(s.t)}</div><div class="title">${esc(s.title)}</div><div><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}</div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}<div class="edit-actions"><button type="button" class="btn ghost sm" data-se="${s.id}">編輯</button><button type="button" class="btn danger sm" data-sd="${s.id}">刪除</button></div></div>`).join(""):`<div class="stop muted">這天還沒有行程。</div>`)+`<div class="stop stay"><div class="title">🏨 今晚住宿：${esc(info.stay)}</div></div>`;
+ hydrate(tl);
+ tl.querySelectorAll("[data-se]").forEach(b=>b.addEventListener("click",()=>openStop(st.itin[b.dataset.se])));
+ tl.querySelectorAll("[data-sd]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除這一站？")){remove("itin",b.dataset.sd);renderDays()}}));
+ $("#toggleEdit").textContent=editMode?"✅ 完成編輯":"✏️ 編輯行程";$("#addStop").hidden=!editMode;$("#editDay").hidden=!editMode}
+$("#toggleEdit").addEventListener("click",()=>{editMode=!editMode;renderDays()});
+$("#sMode").addEventListener("change",()=>{$("#sModeCustomWrap").hidden=$("#sMode").value!=="__custom"});
+function renderAttach(){
+ $("#sLinks").innerHTML=dLinks.map((L,i)=>`<div class="lrow">${linkCard(L)}<button type="button" class="x" data-lx="${i}" aria-label="移除">✕</button><input data-lt="${i}" value="${esc(L.title)}" maxlength="120" placeholder="自訂標題"></div>`).join("");
+ $("#sLinks").querySelectorAll("[data-lx]").forEach(b=>b.addEventListener("click",()=>{dLinks.splice(+b.dataset.lx,1);renderAttach()}));
+ $("#sLinks").querySelectorAll("[data-lt]").forEach(i=>i.addEventListener("change",()=>{dLinks[+i.dataset.lt].title=i.value.trim();renderAttach()}));
+ $("#sImgs").innerHTML=dImgs.map((im,i)=>`<div class="thumb">${pend[im.id]?`<img src="${pend[im.id]}" alt="新圖片">`:imgTag(im)}<button type="button" data-ix="${i}" aria-label="移除">✕</button></div>`).join("");
+ hydrate($("#sImgs"));$("#sImgs").querySelectorAll("[data-ix]").forEach(b=>b.addEventListener("click",()=>{dImgs.splice(+b.dataset.ix,1);renderAttach()}))}
+$("#sLinkAdd").addEventListener("click",async()=>{const u=safeUrl($("#sLinkUrl").value.trim());
+ if(!u){$("#sLinkMsg").textContent="請貼上 http 或 https 開頭的網址";return}if(dLinks.length>=10){$("#sLinkMsg").textContent="每站最多 10 個連結";return}
+ $("#sLinkMsg").textContent="產生預覽中…";$("#sLinkAdd").disabled=true;const L=await preview(u);$("#sLinkAdd").disabled=false;
+ $("#sLinkMsg").textContent=L.fail?"抓不到預覽，已先加入，可在下方自訂標題。":"";delete L.fail;dLinks.push(L);$("#sLinkUrl").value="";renderAttach()});
+$("#sLinkUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#sLinkAdd").click()}});
+$("#sImgFile").addEventListener("change",async e=>{const fs=[...e.target.files].slice(0,10);e.target.value="";
+ if(dImgs.length+fs.length>12){$("#sImgMsg").textContent="每站最多 12 張圖片";return}$("#sImgMsg").textContent="處理圖片中…";let bad=0;
+ for(const f of fs){try{const d=await compress(f);const id="img_"+uid();pend[id]=d;dImgs.push({id})}catch(x){bad=1}}
+ $("#sImgMsg").textContent=bad?"有圖片讀不到（HEIC 請改用 JPG）":"";renderAttach()});
+$("#sImgUrlAdd").addEventListener("click",()=>{const u=safeUrl($("#sImgUrl").value.trim());if(!u){$("#sImgMsg").textContent="請貼上 http 或 https 開頭的圖片網址";return}dImgs.push({id:"url_"+uid(),url:u});$("#sImgUrl").value="";$("#sImgMsg").textContent="";renderAttach()});
+function openStop(s){editing=s?s.id:null;$("#stopDlgTitle").textContent=s?"編輯行程":"新增一站";$("#stopMsg").textContent="";
+ const m=/^(\d{1,2}:\d{2})\D*(\d{1,2}:\d{2})?/.exec(s?s.t:"");const p=x=>x?x.padStart(5,"0"):"";
+ $("#sStart").value=m?p(m[1]):"";$("#sEnd").value=m&&m[2]?p(m[2]):"";
+ $("#sTitle").value=s?s.title:"";$("#sDur").value=s?s.dur:"";$("#sDetail").value=s?s.detail:"";$("#sNote").value=s?s.note:"";$("#sMove").checked=s?!!s.move:false;
+ const mode=s?s.mode:"步行";if([...$("#sMode").options].some(o=>o.value===mode)){$("#sMode").value=mode;$("#sModeCustomWrap").hidden=true}else{$("#sMode").value="__custom";$("#sModeCustom").value=mode;$("#sModeCustomWrap").hidden=false}
+ dLinks=JSON.parse(JSON.stringify((s&&s.links)||[]));dImgs=JSON.parse(JSON.stringify((s&&s.imgs)||[]));pend={};
+ ["#sLinkMsg","#sImgMsg"].forEach(x=>$(x).textContent="");$("#sLinkUrl").value="";$("#sImgUrl").value="";renderAttach();$("#stopDlg").showModal()}
+$("#addStop").addEventListener("click",()=>openStop(null));
+$("#stopCancel").addEventListener("click",()=>$("#stopDlg").close());
+$("#stopForm").addEventListener("submit",async e=>{e.preventDefault();const a=$("#sStart").value,b=$("#sEnd").value,title=$("#sTitle").value.trim();
+ if(!a||!title){$("#stopMsg").textContent="請填開始時間和行程名稱";return}if(b&&b<a){$("#stopMsg").textContent="結束時間不能早於開始時間";return}
+ if($("#sLinkUrl").value.trim()){$("#stopMsg").textContent="網址欄還有內容，請先按「加入」或清空";return}
+ let mode=$("#sMode").value;if(mode==="__custom")mode=$("#sModeCustom").value.trim()||"其他";const id=editing||uid();
+ await Promise.all(Object.entries(pend).filter(([k])=>dImgs.some(i=>i.id===k)).map(([k,v])=>putImg(k,v)));
+ const prev=st.itin[id];if(prev&&prev.imgs)prev.imgs.forEach(i=>{if(!i.url&&!dImgs.some(n=>n.id===i.id)){idb.del(i.id).catch(()=>{});if(cloud)fetch(`${imgBase()}/${i.id}.json`,{method:"DELETE"}).catch(()=>{})}});
+ commit("itin",{id,day:DAYS[cur].id,t:b?`${a}–${b}`:`${a}–`,title,mode,dur:$("#sDur").value.trim(),detail:$("#sDetail").value.trim(),note:$("#sNote").value.trim(),move:$("#sMove").checked,links:dLinks,imgs:dImgs});
+ $("#stopDlg").close();renderDays()});
+$("#editDay").addEventListener("click",()=>{const d=DAYS[cur];const i=st.dayinfo[d.id]||d;$("#dTheme").value=i.theme||"";$("#dStay").value=i.stay||"";$("#dayDlg").showModal()});
+$("#dayCancel").addEventListener("click",()=>$("#dayDlg").close());
+$("#dayForm").addEventListener("submit",e=>{e.preventDefault();commit("dayinfo",{id:DAYS[cur].id,theme:$("#dTheme").value.trim(),stay:$("#dStay").value.trim()||"—"});$("#dayDlg").close();renderDays()});
+$("#resetItin").addEventListener("click",()=>{if(!confirm("確定還原成預設行程？新增或修改的行程會被刪除（旅伴也會同步）。"))return;
+ const now=Date.now();Object.keys(st.itin).forEach(id=>{st.itin[id]={id,deleted:true,day:st.itin[id].day,u:now}});
+ const t={itin:{},dayinfo:{}};seedItin(t,now+1);Object.assign(st.itin,t.itin);Object.assign(st.dayinfo,t.dayinfo);save();pushAll();renderDays()});
+
+/* ===== 旅伴 ===== */
+function renderPeople(){$("#n1").value=st.people[0]||"";$("#n2").value=st.people[1]||"";const v=$("#ePayer").value;$("#ePayer").innerHTML=st.people.map(p=>`<option>${esc(p)}</option>`).join("")+"<option>共同</option>";if(v)$("#ePayer").value=v}
+$("#peopleForm").addEventListener("submit",e=>{e.preventDefault();st.people=[$("#n1").value.trim()||"旅伴 1",$("#n2").value.trim()||"旅伴 2"];save();put("people",st.people);renderAll()});
+
+/* ===== 記帳 ===== */
+$("#eCat").addEventListener("change",()=>{$("#eCatCustomWrap").hidden=$("#eCat").value!=="__custom"});
+let editExp=null;
+$("#expForm").addEventListener("submit",e=>{e.preventDefault();const amt=parseFloat($("#eAmt").value),item=$("#eItem").value.trim();let cat=$("#eCat").value;if(cat==="__custom")cat=$("#eCatCustom").value.trim();
+ if(!item){$("#expMsg").textContent="請輸入項目";return}if(!isFinite(amt)||amt<0||amt>1e9){$("#expMsg").textContent="請輸入 0 以上的有效金額";return}if(!cat){$("#expMsg").textContent="請輸入自訂分類";return}
+ commit("exp",{id:editExp||uid(),date:$("#eDate").value,item,cat,amt,cur:$("#eCur").value,payer:$("#ePayer").value});
+ editExp=null;$("#eSubmit").textContent="新增";$("#expMsg").textContent="";$("#eItem").value="";$("#eAmt").value="";renderExp()});
+$("#rate").addEventListener("input",()=>{st.rate=$("#rate").value;save();put("rate",st.rate);renderExp()});
+const fmt=(n,c)=>(c==="JPY"?"¥":"NT$")+Math.round(n).toLocaleString();
+function renderExp(){const list=live("exp").sort((a,b)=>a.date>b.date?1:a.date<b.date?-1:a.u-b.u);const rate=parseFloat(st.rate),ok=isFinite(rate)&&rate>0;
+ if(document.activeElement!==$("#rate"))$("#rate").value=st.rate||"";
+ const tot={JPY:0,TWD:0};list.forEach(x=>tot[x.cur]+=x.amt);
+ $("#sumBox").innerHTML=`<div class="box">日圓合計<b>${fmt(tot.JPY,"JPY")}</b></div><div class="box">台幣合計<b>${fmt(tot.TWD,"TWD")}</b></div><div class="box">總計（折台幣）<b>${ok?fmt(tot.TWD+tot.JPY*rate,"TWD"):"請填匯率"}</b></div><div class="box">筆數<b>${list.length}</b></div>`;
+ const cats={};list.forEach(x=>{cats[x.cat]=cats[x.cat]||{JPY:0,TWD:0};cats[x.cat][x.cur]+=x.amt});
+ $("#catTable").innerHTML="<tr><th>分類</th><th class='num'>JPY</th><th class='num'>TWD</th></tr>"+(Object.keys(cats).length?Object.entries(cats).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${fmt(v.JPY,"JPY")}</td><td class="num">${fmt(v.TWD,"TWD")}</td></tr>`).join(""):"<tr><td colspan='3' class='muted'>尚無資料</td></tr>");
+ const ppl=st.people,paid={};ppl.forEach(p=>paid[p]=0);let shared=0;
+ if(tot.JPY>0&&!ok)$("#payerTable").innerHTML="<tr><td class='muted'>有日圓花費，請先填匯率。</td></tr>";
+ else{list.forEach(x=>{const v=x.cur==="TWD"?x.amt:x.amt*rate;if(paid[x.payer]!=null)paid[x.payer]+=v;else shared+=v});const each=Object.values(paid).reduce((a,b)=>a+b,0)/ppl.length;
+  $("#payerTable").innerHTML="<tr><th>付款人</th><th class='num'>已付</th><th class='num'>應付</th><th class='num'>差額</th></tr>"+ppl.map(p=>{const d=paid[p]-each;return `<tr><td>${esc(p)}</td><td class="num">${fmt(paid[p],"TWD")}</td><td class="num">${fmt(each,"TWD")}</td><td class="num">${d>=0?"應收":"應付"} ${fmt(Math.abs(d),"TWD")}</td></tr>`}).join("")+(shared?`<tr><td colspan="4" class="muted">「共同」付款 ${fmt(shared,"TWD")} 不列入分攤</td></tr>`:"")}
+ $("#expTable").innerHTML="<tr><th>日期</th><th>項目</th><th>分類</th><th class='num'>金額</th><th>付款</th><th></th></tr>"+(list.length?list.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.item)}</td><td>${esc(x.cat)}</td><td class="num">${fmt(x.amt,x.cur)}</td><td>${esc(x.payer)}</td><td style="white-space:nowrap"><button type="button" class="btn ghost sm" data-ed="${x.id}">編輯</button> <button type="button" class="btn danger sm" data-del="${x.id}">刪除</button></td></tr>`).join(""):"<tr><td colspan='6' class='muted'>尚無花費</td></tr>");
+ $("#expTable").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除？")){remove("exp",b.dataset.del);renderExp()}}));
+ $("#expTable").querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click",()=>{const x=st.exp[b.dataset.ed];editExp=x.id;$("#eDate").value=x.date;$("#eItem").value=x.item;
+  const has=[...$("#eCat").options].some(o=>o.value===x.cat);$("#eCat").value=has?x.cat:"__custom";$("#eCatCustomWrap").hidden=has;if(!has)$("#eCatCustom").value=x.cat;
+  $("#eAmt").value=x.amt;$("#eCur").value=x.cur;$("#ePayer").value=x.payer;$("#eSubmit").textContent="儲存修改";$("#expForm").scrollIntoView({behavior:"smooth"})}))}
+
+/* ===== 行李 ===== */
+$("#packForm").addEventListener("submit",e=>{e.preventDefault();const n=$("#pName").value.trim();if(!n)return;commit("pack",{id:uid(),name:n,cat:$("#pCat").value,done:false});$("#pName").value="";renderPack()});
+function renderPack(){const items=live("pack"),done=items.filter(i=>i.done).length;$("#packBar").style.width=items.length?done/items.length*100+"%":"0";$("#packStat").textContent=`已完成 ${done} / ${items.length} 項`;
+ const cats={};items.forEach(i=>(cats[i.cat]=cats[i.cat]||[]).push(i));
+ $("#packList").innerHTML=Object.keys(cats).length?Object.entries(cats).map(([c,a])=>`<h3>${esc(c)}</h3>`+a.sort((x,y)=>x.name.localeCompare(y.name)).map(i=>`<div class="item ${i.done?"done":""}"><input type="checkbox" id="ck_${i.id}" data-ck="${i.id}" ${i.done?"checked":""}><label class="name" for="ck_${i.id}">${esc(i.name)}</label><button type="button" class="btn ghost sm" data-pe="${i.id}">編輯</button><button type="button" class="btn danger sm" data-pd="${i.id}">刪除</button></div>`).join("")).join(""):"<p class='muted'>清單是空的。</p>";
+ $("#packList").querySelectorAll("[data-ck]").forEach(c=>c.addEventListener("change",()=>{commit("pack",{...st.pack[c.dataset.ck],done:c.checked});renderPack()}));
+ $("#packList").querySelectorAll("[data-pe]").forEach(b=>b.addEventListener("click",()=>{const it=st.pack[b.dataset.pe];const n=prompt("修改物品名稱",it.name);if(n&&n.trim()){commit("pack",{...it,name:n.trim().slice(0,60)});renderPack()}}));
+ $("#packList").querySelectorAll("[data-pd]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除？")){remove("pack",b.dataset.pd);renderPack()}}))}
+
+/* ===== 共編設定／匯出匯入 ===== */
+$("#syncForm").addEventListener("submit",async e=>{e.preventDefault();const url=$("#dbUrl").value.trim(),code=$("#tripCode").value.trim();
+ if(!/^https:\/\/[^\s\/]+\.(firebaseio\.com|firebasedatabase\.app)\/?$/.test(url)){$("#syncMsg").textContent="請貼上 Firebase Realtime Database 網址";return}
+ if(!/^[A-Za-z0-9_-]{6,40}$/.test(code)){$("#syncMsg").textContent="旅行代碼請用 6–40 個英數字";return}
+ cloud={url,code};localStorage.setItem(KEY+"_cloud",JSON.stringify(cloud));$("#syncMsg").textContent="連線中…";await pushAll();renderAll();startPoll();$("#syncMsg").textContent=""});
+$("#syncOff").addEventListener("click",()=>{cloud=null;localStorage.removeItem(KEY+"_cloud");clearInterval(timer);setSync(false)});
+$("#exportBtn").addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,2)],{type:"application/json"}));a.download="okinawa_trip_data.json";document.body.appendChild(a);a.click();a.remove()});
+$("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));save();await pushAll();renderAll();alert("匯入完成")}catch(x){alert("檔案格式不正確")}e.target.value=""});
+
+function renderAll(){renderPeople();renderHotel();if(!document.querySelector("dialog[open]"))renderDays();renderExp();renderPack()}
+if(cloud){$("#dbUrl").value=cloud.url;$("#tripCode").value=cloud.code}
+renderAll();setSync(!!cloud);if(cloud){pull();startPoll()}
+window.addEventListener("online",()=>{if(cloud)pushAll().then(renderAll)});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>沖繩旅遊手冊 2026</title>
+<meta name="theme-color" content="#1e88c9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="沖繩手冊">
+<style>
+:root{--sea:#1e88c9;--sea-d:#0f5f91;--sky:#e6f4fc;--sand:#fff8ea;--coral:#ff8a65;--ink:#24364a;--muted:#6b7f93;--card:#fff;--line:#d6e9f5;--ok:#2e9e6b;--warn:#fff1c7}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:linear-gradient(180deg,var(--sky),#f7fbfe 40%,var(--sand));color:var(--ink);line-height:1.6}
+header{background:linear-gradient(135deg,var(--sea),#46b3e6);color:#fff;padding:22px 16px 56px;text-align:center;position:relative;overflow:hidden}
+header h1{margin:0;font-size:1.5rem}header p{margin:4px 0 0;font-size:.92rem}
+header .wave{position:absolute;left:0;right:0;bottom:-1px;height:40px;background:radial-gradient(circle at 20px -8px,transparent 24px,var(--sky) 25px) repeat-x;background-size:40px 40px}
+.deco{font-size:1.6rem;margin-bottom:4px}
+nav{position:sticky;top:0;z-index:10;display:flex;gap:6px;padding:8px;background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{flex:1 0 auto;border:0;background:var(--sky);color:var(--sea-d);padding:10px 14px;border-radius:999px;font-weight:700;font-size:.92rem;cursor:pointer}
+nav button.active{background:var(--sea);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+main{max-width:860px;margin:0 auto;padding:14px 12px 60px}
+section.page{display:none}section.page.active{display:block}
+.card{background:var(--card);border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 4px 14px rgba(20,80,120,.08);border:1px solid var(--line)}
+.card h2{margin:0 0 8px;font-size:1.12rem;color:var(--sea-d)}.card h3{margin:10px 0 6px;font-size:1rem}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.flight{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:center}
+.flight .t{font-size:1.5rem;font-weight:800;color:var(--sea-d)}.flight .plane{font-size:1.4rem;color:var(--coral)}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;background:var(--sky);color:var(--sea-d);font-weight:700;margin:2px 4px 2px 0}
+.tag.warn{background:var(--warn);color:#8a5a00}.tag.ok{background:#dff5ea;color:var(--ok)}
+.muted{color:var(--muted);font-size:.88rem}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:.93rem}.kv b{color:var(--muted);font-weight:600}
+ul.tips{padding-left:20px;margin:6px 0}
+.days{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px}
+.days button{flex:0 0 auto;border:2px solid var(--line);background:#fff;border-radius:16px;padding:8px 14px;cursor:pointer;color:var(--ink);min-width:96px}
+.days button b{display:block;font-size:1.05rem}.days button span{font-size:.78rem;color:var(--muted)}
+.days button.active{border-color:var(--sea);background:var(--sea);color:#fff}.days button.active span{color:#e9f6ff}
+.timeline{position:relative;margin-left:8px;padding-left:22px;border-left:3px dashed #9fd2ee}
+.stop{position:relative;background:#fff;border-radius:18px;padding:12px 14px;margin:0 0 12px;border:1px solid var(--line)}
+.stop::before{content:"";position:absolute;left:-32px;top:16px;width:16px;height:16px;border-radius:50%;background:#fff;border:4px solid var(--sea)}
+.stop.move::before{border-color:var(--coral)}
+.stop .time{font-weight:800;color:var(--sea-d)}.stop .title{font-weight:700;margin:2px 0}
+.stop .mode{display:inline-block;font-size:.8rem;background:#fff0ea;color:#b4461f;border-radius:999px;padding:1px 10px;margin-right:6px}
+.stop .dur{display:inline-block;font-size:.8rem;background:var(--sky);color:var(--sea-d);border-radius:999px;padding:1px 10px}
+.stop .detail{font-size:.86rem;color:#41566b;margin-top:6px;word-break:break-word}
+.stop .note{font-size:.82rem;background:var(--sand);border-radius:10px;padding:6px 10px;margin-top:6px}
+.stay{background:linear-gradient(135deg,#e9f7ff,#fff);border:2px solid #b9e0f5}
+form.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
+label{font-size:.8rem;color:var(--muted);display:block}
+input,select,textarea{width:100%;padding:9px 10px;border-radius:12px;border:1px solid #bcd9ec;font:inherit;font-size:.95rem;background:#fff;color:var(--ink)}
+textarea{min-height:64px}
+.btn{border:0;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer;background:var(--sea);color:#fff;font-size:.92rem}
+.btn.ghost{background:var(--sky);color:var(--sea-d)}.btn.danger{background:#ffe3dc;color:#b4361f}.btn.sm{padding:5px 10px;font-size:.8rem}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.sum .box{background:var(--sky);border-radius:16px;padding:10px 12px}.sum .box b{font-size:1.2rem;color:var(--sea-d);display:block}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}td.num{text-align:right;white-space:nowrap}.tablewrap{overflow-x:auto}
+.item{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px dashed var(--line)}
+.item input[type=checkbox]{width:22px;height:22px;flex:0 0 auto}
+.item .name{flex:1;word-break:break-word;font-size:.95rem;color:inherit}.item.done .name{text-decoration:line-through;color:var(--muted)}
+.progress{height:12px;background:var(--sky);border-radius:999px;overflow:hidden}.progress div{height:100%;background:linear-gradient(90deg,var(--sea),#5fd0c4);width:0}
+.sync{font-size:.82rem;padding:8px 12px;border-radius:12px;background:var(--warn);color:#7a5200;margin:8px 0}.sync.on{background:#dff5ea;color:var(--ok)}
+.msg{min-height:1.2em;font-size:.85rem;color:#b4361f}
+footer{text-align:center;font-size:.78rem;color:var(--muted);padding:20px}
+dialog{border:0;border-radius:20px;padding:0;width:min(560px,94vw);max-height:90vh;color:var(--ink);background:var(--card)}
+dialog::backdrop{background:rgba(10,30,50,.45)}
+dialog form{padding:16px;display:grid;gap:10px}dialog h2{margin:0;color:var(--sea-d);font-size:1.1rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.edit-actions{display:none;gap:6px;margin-top:8px}.editing .edit-actions{display:flex}
+.chk{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--ink)}.chk input{width:20px;height:20px}
+code{background:var(--sky);padding:1px 6px;border-radius:6px;font-size:.85em;word-break:break-all}
+.gallery{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
+.gallery img,.thumb img{width:96px;height:72px;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:var(--sky);cursor:zoom-in;flex:0 0 auto}
+.lcard{display:flex;gap:10px;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:8px;text-decoration:none;color:inherit;background:var(--card)}
+.lcard .lim{width:92px;min-height:72px;flex:0 0 92px;background:var(--sky) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:1.6rem}
+.lcard .lbody{padding:8px 10px 8px 0;min-width:0;flex:1}
+.lcard .lt{font-weight:700;font-size:.9rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.lcard .ld{font-size:.78rem;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.lcard .ls{font-size:.75rem;color:var(--sea-d);display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
+.lcard .ls img{width:14px;height:14px}
+.attach{border:1px dashed #9fd2ee;border-radius:14px;padding:10px}.attach h3{margin:0 0 6px;font-size:.92rem}
+.inline{display:flex;gap:6px}.inline input{flex:1}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.thumb,.lrow{position:relative}.lrow{margin-top:8px}
+.thumb button,.lrow button.x{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:#b4361f;color:#fff;font-weight:700;cursor:pointer}
+.lrow input{margin-top:4px;font-size:.85rem}
+#imgView{width:min(960px,96vw);background:#000}
+#imgView img{display:block;max-width:100%;max-height:85vh;margin:auto}#imgView .cl{position:absolute;top:8px;right:8px}
+@media (prefers-color-scheme:dark){
+:root{--sky:#16314a;--sand:#2a2618;--ink:#e6eef5;--muted:#9fb3c6;--card:#172536;--line:#27425c;--warn:#4a3b12}
+body{background:#0f1b28}.stop,.days button,input,select,textarea{background:#1b2c40;color:var(--ink)}
+.stay{background:#173049}.stop .mode{background:#4a2a20;color:#ffb59c}nav{background:rgba(15,27,40,.92)}
+.btn.danger{background:#5a2a22;color:#ffc1b3}.sync.on{background:#173d2d}.stop .detail{color:#c4d3e0}}
+</style>
+</head>
+<body>
+<header><div class="deco">🌺 🐠 🌊 🐋</div><h1>沖繩四天三夜旅遊手冊</h1><p>2026/12/26（六）– 12/29（二）｜那霸｜2 人｜全程不自駕</p><div class="wave"></div></header>
+<nav role="tablist" aria-label="分頁">
+<button class="active" data-page="p1" role="tab">✈️ 航班住宿</button>
+<button data-page="p2" role="tab">🗓️ 每日行程</button>
+<button data-page="p3" role="tab">💰 記帳</button>
+<button data-page="p4" role="tab">🧳 行李準備</button>
+<button data-page="p5" role="tab">🤝 共編設定</button>
+<button data-page="p6" role="tab">📖 使用教學</button>
+</nav>
+<main>
+<div class="sync" id="syncBanner" style="display:none"></div>
+
+<section class="page active" id="p1">
+<div class="grid2">
+<div class="card"><h2>去程　MM922（樂桃 Peach）</h2><div class="muted">2026/12/26（六）</div>
+<div class="flight"><div><div class="t">09:45</div>桃園 T1</div><div class="plane">✈︎ ─ ➜</div><div><div class="t">12:25</div>那霸</div></div>
+<ul class="tips"><li>櫃台起飛前 50 分鐘關櫃，建議 <b>07:30 前</b>到 T1</li><li>國際線須到櫃台報到</li></ul></div>
+<div class="card"><h2>回程　MM925（樂桃 Peach）</h2><div class="muted">2026/12/29（二）</div>
+<div class="flight"><div><div class="t">13:35</div>那霸</div><div class="plane">✈︎ ─ ➜</div><div><div class="t">14:20</div>桃園 T1</div></div>
+<ul class="tips"><li>建議 <b>11:00 前</b>到機場</li><li>手提 7kg（含免稅品）；行動電源須隨身</li></ul></div>
+</div>
+<div class="card stay"><h2>🏨 里士滿酒店那霸久茂地（リッチモンドホテル那覇久茂地）</h2>
+<div class="kv"><b>入住</b><span>2026/12/26（六）</span><b>退房</b><span>2026/12/29（二）</span><b>晚數</b><span>3 晚</span>
+<b>Check-in</b><span id="ciView"></span><b>Check-out</b><span id="coView"></span><b>訂房備註</b><span id="hnView"></span>
+<b>最近車站</b><span>ゆいレール 美栄橋站，步行約 2–3 分</span><b>從機場</b><span>那覇空港站搭ゆいレール到美栄橋（約 15 分，320 円）</span></div>
+<div class="toolbar" style="margin-top:10px"><button class="btn ghost sm" type="button" id="editHotel">✏️ 編輯住宿資訊</button></div></div>
+<div class="card"><h2>📌 已預訂</h2><ul class="tips"><li>12/26（六）19:00　焼肉家 かずちゃん 那覇国際通り店　2 人 <span class="tag ok">已訂位</span></li></ul></div>
+<div class="card"><h2>⚠️ 注意事項</h2><ul class="tips">
+<li>沖繩路線公車<b>不能用 Suica</b>；可用現金、OKICA，多數路線可用感應式信用卡（83、143 號僅現金/OKICA）。</li>
+<li>公車時刻請在出發前 1–2 天用 Yahoo!乗換案内、バスなび沖縄或 Google Maps 重查；年末班次可能調整。</li>
+<li>部瀨名海中公園：當天早上看官網確認玻璃船是否停駛；<b>只收日圓現金</b>。</li>
+<li>免稅新制：先付含稅，出境時退稅；收據上有一件拆封食用，整張就不能退。</li>
+<li>12 月不適合下水，海邊以散步拍照為主。</li></ul></div>
+</section>
+
+<section class="page" id="p2">
+<div class="days" id="dayTabs" role="tablist" aria-label="日期"></div>
+<div class="card" id="daySummary"></div>
+<div class="toolbar"><button class="btn" type="button" id="toggleEdit">✏️ 編輯行程</button><button class="btn ghost" type="button" id="addStop" hidden>＋ 新增一站</button><button class="btn ghost" type="button" id="editDay" hidden>修改當日主題／住宿</button></div>
+<div class="timeline" id="timeline"></div>
+</section>
+
+<section class="page" id="p3">
+<div class="card"><h2>新增花費</h2>
+<form class="row" id="expForm">
+<div><label for="eDate">日期</label><select id="eDate"><option>12/26</option><option>12/27</option><option>12/28</option><option>12/29</option><option>行前</option></select></div>
+<div><label for="eItem">項目</label><input id="eItem" required maxlength="60" placeholder="例：美麗海門票"></div>
+<div><label for="eCat">分類</label><select id="eCat"><option>餐飲</option><option>交通</option><option>住宿</option><option>門票</option><option>伴手禮</option><option>購物</option><option value="__custom">自行輸入…</option></select></div>
+<div id="eCatCustomWrap" hidden><label for="eCatCustom">自訂分類</label><input id="eCatCustom" maxlength="20"></div>
+<div><label for="eAmt">金額</label><input id="eAmt" type="number" min="0" step="any" required inputmode="decimal"></div>
+<div><label for="eCur">幣別</label><select id="eCur"><option>JPY</option><option>TWD</option></select></div>
+<div><label for="ePayer">誰付款</label><select id="ePayer"></select></div>
+<div><button class="btn" type="submit" id="eSubmit">新增</button></div>
+</form><div class="msg" id="expMsg" aria-live="polite"></div></div>
+<div class="card"><h2>自動加總</h2>
+<div class="kv" style="margin-bottom:8px"><b>匯率</b><span>1 JPY = <input id="rate" aria-label="匯率" type="number" step="0.0001" min="0" style="width:110px;display:inline-block"> TWD</span></div>
+<div class="sum" id="sumBox" aria-live="polite"></div>
+<h3>分類小計</h3><div class="tablewrap"><table id="catTable"></table></div>
+<h3>付款人與平均分攤</h3><div class="tablewrap"><table id="payerTable"></table></div></div>
+<div class="card"><h2>花費明細</h2><div class="tablewrap"><table id="expTable"></table></div></div>
+</section>
+
+<section class="page" id="p4">
+<div class="card"><h2>行李清單</h2><div class="progress"><div id="packBar"></div></div><p class="muted" id="packStat" aria-live="polite"></p>
+<form class="row" id="packForm"><div><label for="pName">物品</label><input id="pName" required maxlength="60"></div>
+<div><label for="pCat">分類</label><select id="pCat"><option>證件文件</option><option>電子產品</option><option>衣物</option><option>盥洗保養</option><option>藥品</option><option>其他</option></select></div>
+<div><button class="btn" type="submit">新增</button></div></form></div>
+<div class="card" id="packList"></div>
+</section>
+
+<section class="page" id="p5">
+<div class="card"><h2>🤝 和旅伴一起編輯</h2><div class="sync" id="syncState"></div>
+<h3>旅伴名稱</h3>
+<form class="row" id="peopleForm"><div><label for="n1">旅伴 1</label><input id="n1" maxlength="20"></div><div><label for="n2">旅伴 2</label><input id="n2" maxlength="20"></div><div><button class="btn" type="submit">儲存名稱</button></div></form>
+<h3>雲端共編（Firebase Realtime Database）</h3>
+<form class="row" id="syncForm">
+<div style="grid-column:1/-1"><label for="dbUrl">資料庫網址</label><input id="dbUrl" type="url" placeholder="https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app"></div>
+<div><label for="tripCode">旅行代碼</label><input id="tripCode" maxlength="40" placeholder="英數字 6–40 碼"></div>
+<div><button class="btn" type="submit">連線</button></div><div><button class="btn ghost" type="button" id="syncOff">停用雲端</button></div>
+</form><div class="msg" id="syncMsg" aria-live="polite"></div>
+<h3>備用：檔案交換</h3>
+<div class="toolbar"><button class="btn ghost" type="button" id="exportBtn">匯出資料</button>
+<label class="btn ghost" style="display:inline-block;color:var(--sea-d);font-size:.92rem">匯入資料<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+<button class="btn danger" type="button" id="resetItin">還原預設行程</button></div></div>
+</section>
+
+<section class="page" id="p6">
+<div class="card"><h2>📖 使用教學</h2>
+<h3>1. 編輯</h3><ul class="tips">
+<li><b>每日行程</b>：按「✏️ 編輯行程」→ 每站可「編輯」「刪除」，或「＋ 新增一站」。行程依開始時間自動排序。</li>
+<li><b>連結與圖片</b>：在編輯視窗貼網址按「加入」會產生預覽卡片；「選圖片」可加照片（自動壓縮），點縮圖放大。</li>
+<li><b>住宿</b>：「航班住宿」→「✏️ 編輯住宿資訊」。</li>
+<li><b>記帳／行李</b>：直接新增、編輯、勾選、刪除。資料自動存在本機。</li></ul>
+<h3>2. 安裝成 APP</h3><ul class="tips">
+<li>網站要先放到 https 網址（GitHub Pages）。</li>
+<li><b>iPhone</b>：Safari →「分享」→「加入主畫面」。<b>Android</b>：Chrome →「⋮」→「安裝應用程式」。</li>
+<li>iPhone 的 Safari 和主畫面 APP 資料分開存，請固定從主畫面開啟或開雲端共編。</li></ul>
+<h3>3. 雲端共編</h3><ol class="tips">
+<li><code>console.firebase.google.com</code> 建立專案 → Build →「Realtime Database」→ 建立（位置選 asia-southeast1）。</li>
+<li>「規則」貼上教學中的規則並發布（開放 trips 與 tripimg）。</li>
+<li>在「🤝 共編設定」貼上資料庫網址、設定旅行代碼 → 連線；旅伴做相同設定。</li></ol>
+<h3>4. 注意</h3><ul class="tips">
+<li>知道網址和代碼的人都能讀寫，請不要記錄個資或卡號。同時改同一筆，以最後儲存為準。</li>
+<li>連結預覽用免費服務 Microlink（每天約 25 次），抓不到時只顯示網域。</li></ul></div>
+</section>
+</main>
+
+<dialog id="stopDlg"><form method="dialog" id="stopForm">
+<h2 id="stopDlgTitle">編輯行程</h2>
+<div class="two"><div><label for="sStart">開始時間</label><input id="sStart" type="time" required></div><div><label for="sEnd">結束時間（可空白）</label><input id="sEnd" type="time"></div></div>
+<div><label for="sTitle">行程／景點</label><input id="sTitle" required maxlength="80"></div>
+<div class="two"><div><label for="sMode">交通方式／類型</label><select id="sMode"><option>步行</option><option>巴士</option><option>步行＋巴士</option><option>單軌</option><option>單軌＋巴士</option><option>計程車</option><option>飛機</option><option>參觀</option><option>用餐</option><option>購物</option><option value="__custom">自行輸入…</option></select></div>
+<div><label for="sDur">預計停留／所需時間</label><input id="sDur" maxlength="20" placeholder="例：1.5 小時"></div></div>
+<div id="sModeCustomWrap" hidden><label for="sModeCustom">自訂交通方式</label><input id="sModeCustom" maxlength="20"></div>
+<div><label for="sDetail">班次／細節</label><textarea id="sDetail" maxlength="400"></textarea></div>
+<div><label for="sNote">備註／備案</label><textarea id="sNote" maxlength="400"></textarea></div>
+<div class="attach"><h3>🔗 連結（自動產生預覽）</h3>
+<div class="inline"><input id="sLinkUrl" type="url" inputmode="url" placeholder="貼上網址"><button class="btn sm" type="button" id="sLinkAdd">加入</button></div>
+<div class="muted" id="sLinkMsg" aria-live="polite"></div><div id="sLinks"></div></div>
+<div class="attach"><h3>🖼️ 圖片</h3>
+<label class="btn ghost sm" style="display:inline-block;color:var(--sea-d)">選圖片<input id="sImgFile" type="file" accept="image/*" multiple hidden></label>
+<div class="inline" style="margin-top:6px"><input id="sImgUrl" type="url" inputmode="url" placeholder="或貼上圖片網址"><button class="btn sm ghost" type="button" id="sImgUrlAdd">加入</button></div>
+<div class="muted" id="sImgMsg" aria-live="polite"></div><div class="thumbs" id="sImgs"></div></div>
+<label class="chk"><input type="checkbox" id="sMove"> 這是移動段（時間軸以橘色顯示）</label>
+<div class="msg" id="stopMsg" aria-live="polite"></div>
+<div class="toolbar"><button class="btn" type="submit">儲存</button><button class="btn ghost" type="button" id="stopCancel">取消</button></div>
+</form></dialog>
+
+<dialog id="dayDlg"><form method="dialog" id="dayForm"><h2>修改當日資訊</h2>
+<div><label for="dTheme">當日主題</label><input id="dTheme" maxlength="80"></div>
+<div><label for="dStay">當晚住宿</label><input id="dStay" maxlength="80"></div>
+<div class="toolbar"><button class="btn" type="submit">儲存</button><button class="btn ghost" type="button" id="dayCancel">取消</button></div></form></dialog>
+
+<dialog id="hotelDlg"><form method="dialog" id="hotelForm"><h2>編輯住宿資訊</h2>
+<div class="two"><div><label for="hCi">Check-in 時間</label><input id="hCi" type="time"></div><div><label for="hCo">Check-out 時間</label><input id="hCo" type="time"></div></div>
+<div><label for="hNote">訂房備註</label><input id="hNote" maxlength="100"></div>
+<div class="toolbar"><button class="btn" type="submit">儲存</button><button class="btn ghost" type="button" id="hotelCancel">取消</button></div></form></dialog>
+
+<dialog id="imgView" aria-label="圖片預覽"><button class="btn sm cl" type="button" id="imgViewClose">關閉 ✕</button><img id="imgViewImg" alt="行程圖片"></dialog>
+<footer>資料來源：沖繩四天三夜行程_v4.xlsx（Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
