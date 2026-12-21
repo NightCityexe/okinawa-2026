@@ -20,23 +20,49 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){alert(
 if(!st.migr1){Object.keys(SEED_LINKS).forEach(id=>{const o=st.itin[id];if(o&&!o.deleted&&!o.links)o.links=seedLink(id)});st.migr1=1;save()}
 const live=k=>Object.values(st[k]).filter(x=>!x.deleted);
 
-/* ===== 雲端（Firebase REST） ===== */
-let cloud=null;try{cloud=JSON.parse(localStorage.getItem(KEY+"_cloud"))}catch(e){}
-const root=()=>cloud.url.replace(/\/+$/,"");
-const base=()=>`${root()}/trips/${encodeURIComponent(cloud.code)}`;
-const imgBase=()=>`${root()}/tripimg/${encodeURIComponent(cloud.code)}`;
-async function put(path,val){if(!cloud)return;try{const r=await fetch(`${base()}/${path}.json`,{method:"PUT",body:JSON.stringify(val)});if(!r.ok)throw 0;setSync(true)}catch(e){setSync(false,"同步失敗，資料先存在本機，連線恢復後會再同步")}}
+/* ===== 雲端（Firebase Auth + Realtime Database REST） ===== */
+const FB_URL="https://okinawa-2026-a62f1-default-rtdb.asia-southeast1.firebasedatabase.app";
+const FB_KEY="AIzaSyCGf4C7_-akJTPqOTboNane2tnlar86_2Y";
+const FB_CODE="okinawa2026";
+let auth=null;try{auth=JSON.parse(localStorage.getItem(KEY+"_auth"))}catch(e){}
+const saveAuth=()=>{if(auth)localStorage.setItem(KEY+"_auth",JSON.stringify(auth));else localStorage.removeItem(KEY+"_auth")};
+let refreshP=null;
+async function getTok(force){
+ if(!auth||!auth.refreshToken)return null;
+ if(!force&&auth.idToken&&Date.now()<(auth.exp||0))return auth.idToken;
+ if(!refreshP){refreshP=(async()=>{
+  const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_KEY}`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:`grant_type=refresh_token&refresh_token=${encodeURIComponent(auth.refreshToken)}`});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.id_token){const e=new Error("AUTH_EXPIRED");e.code=j.error&&j.error.message;throw e}
+  auth.idToken=j.id_token;auth.refreshToken=j.refresh_token||auth.refreshToken;auth.uid=j.user_id||auth.uid;
+  auth.exp=Date.now()+Math.max(60,(Number(j.expires_in)||3600)-120)*1000;saveAuth();return auth.idToken
+ })().finally(()=>{refreshP=null})}
+ return refreshP}
+async function fbFetch(path,opts={}){
+ let tok=await getTok(false);if(!tok)throw Object.assign(new Error("NO_AUTH"),{status:401});
+ const req=t=>fetch(`${FB_URL}/${path}.json?auth=${encodeURIComponent(t)}`,opts);
+ let r=await req(tok);
+ if(r.status===401){tok=await getTok(true);r=await req(tok)}
+ return r}
+function authErr(r,e){
+ if(e&&e.message==="AUTH_EXPIRED"){auth=null;saveAuth();clearInterval(timer);renderAuthUI();setSync(false,"登入已過期，請重新登入");return true}
+ if(r&&(r.status===401||r.status===403)){setSync(false,"此帳號沒有雲端存取權限，請確認已加入 Firebase 白名單");return true}
+ return false}
+async function put(path,val){if(!auth)return;try{const r=await fbFetch(`trips/${FB_CODE}/${path}`,{method:"PUT",body:JSON.stringify(val)});if(!r.ok){if(!authErr(r))setSync(false,"同步失敗，資料先存在本機，連線恢復後會再同步");return}setSync(true)}catch(e){if(!authErr(null,e))setSync(false,"同步失敗，資料先存在本機，連線恢復後會再同步")}}
 const newer=(a,b)=>!b||(a&&(a.u||0)>(b.u||0));
 function merge(r){if(!r)return;COLS.forEach(k=>{const rk=r[k]||{};Object.keys(rk).forEach(id=>{if(newer(rk[id],st[k][id]))st[k][id]=rk[id]})});
  if(r.info&&newer(r.info,st.info))st.info=r.info;if(r.people)st.people=r.people;if(r.rate!=null)st.rate=r.rate}
-async function pull(){if(!cloud)return;try{const r=await fetch(`${base()}.json`);if(!r.ok)throw 0;merge(await r.json());save();renderAll();setSync(true)}catch(e){setSync(false,"目前無法連線雲端，先使用本機資料")}}
-async function pushAll(){if(!cloud)return;try{const g=await fetch(`${base()}.json`);if(g.ok){merge(await g.json());save()}
+async function pull(){if(!auth)return false;try{const r=await fbFetch(`trips/${FB_CODE}`);if(!r.ok){if(!authErr(r))setSync(false,"目前無法連線雲端，先使用本機資料");return false}merge(await r.json());save();renderAll();setSync(true);return true}catch(e){if(!authErr(null,e))setSync(false,"目前無法連線雲端，先使用本機資料");return false}}
+async function pushAll(){if(!auth)return false;try{const g=await fbFetch(`trips/${FB_CODE}`);if(!g.ok){if(!authErr(g))setSync(false,"讀取雲端失敗，請稍後再試");return false}merge(await g.json());save();
  const p={people:st.people,rate:st.rate,info:st.info};COLS.forEach(k=>p[k]=st[k]);
- const r=await fetch(`${base()}.json`,{method:"PATCH",body:JSON.stringify(p)});if(!r.ok)throw 0;setSync(true)}catch(e){setSync(false,"上傳失敗，請檢查資料庫網址與規則")}}
+ const r=await fbFetch(`trips/${FB_CODE}`,{method:"PATCH",body:JSON.stringify(p)});if(!r.ok){if(!authErr(r))setSync(false,"上傳失敗，請檢查網路連線");return false}setSync(true);return true}catch(e){if(!authErr(null,e))setSync(false,"上傳失敗，請檢查網路連線");return false}}
+function renderAuthUI(){const on=!!auth;
+ $("#authEmail").disabled=on;$("#authPass").disabled=on;if(on)$("#authEmail").value=auth.email||"";
+ $("#authLoginBtn").hidden=on;$("#syncNowBtn").hidden=!on;$("#syncOff").hidden=!on}
 function setSync(ok,msg){const el=$("#syncState"),bn=$("#syncBanner");
- if(!cloud){el.className="sync";el.textContent="目前為「本機模式」：資料只存在這台裝置。";bn.style.display="none";return}
- el.className="sync"+(ok?" on":"");el.textContent=ok?`已連線雲端（代碼：${cloud.code}），約每 8 秒同步一次。`:msg;bn.style.display=ok?"none":"block";bn.textContent=ok?"":msg}
-let timer=null;function startPoll(){clearInterval(timer);if(cloud)timer=setInterval(()=>{if(!document.querySelector("dialog[open]"))pull()},8000)}
+ if(!auth){el.className="sync";el.textContent=msg||"目前為「本機模式」：資料只存在這台裝置。登入授權帳號即可同步。";bn.style.display=msg?"block":"none";bn.textContent=msg||"";return}
+ el.className="sync"+(ok?" on":"");el.textContent=ok?`🔒 已登入雲端（${auth.email}），約每 8 秒自動同步。`:msg;bn.style.display=ok?"none":"block";bn.textContent=ok?"":msg}
+let timer=null;function startPoll(){clearInterval(timer);if(auth)timer=setInterval(()=>{if(!document.querySelector("dialog[open]"))pull()},8000)}
 function commit(k,o){o.u=Date.now();st[k][o.id]=o;save();put(`${k}/${o.id}`,o)}
 function remove(k,id){const o=st[k][id];if(o)commit(k,{id,deleted:true,day:o.day})}
 
@@ -45,8 +71,8 @@ const idb=(()=>{let p=null;const open=()=>p||(p=new Promise((res,rej)=>{const r=
  const tx=(m,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction("img",m);const q=fn(t.objectStore("img"));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
  return{get:k=>tx("readonly",s=>s.get(k)),set:(k,v)=>tx("readwrite",s=>s.put(v,k)),del:k=>tx("readwrite",s=>s.delete(k))}})();
 async function getImg(im){if(im.url)return im.url;let d=null;try{d=await idb.get(im.id)}catch(e){}
- if(!d&&cloud){try{const r=await fetch(`${imgBase()}/${im.id}.json`);if(r.ok){d=await r.json();if(d)idb.set(im.id,d).catch(()=>{})}}catch(e){}}return d}
-async function putImg(id,data){try{await idb.set(id,data)}catch(e){}if(cloud){try{await fetch(`${imgBase()}/${id}.json`,{method:"PUT",body:JSON.stringify(data)})}catch(e){}}}
+ if(!d&&auth){try{const r=await fbFetch(`tripimg/${FB_CODE}/${im.id}`);if(r.ok){d=await r.json();if(d)idb.set(im.id,d).catch(()=>{})}}catch(e){}}return d}
+async function putImg(id,data){try{await idb.set(id,data)}catch(e){}if(auth){try{await fbFetch(`tripimg/${FB_CODE}/${id}`,{method:"PUT",body:JSON.stringify(data)})}catch(e){}}}
 function compress(f){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",0.72))};im.onerror=()=>rej(0);im.src=fr.result};fr.onerror=()=>rej(0);fr.readAsDataURL(f)})}
 const imgTag=im=>`<img data-img='${esc(JSON.stringify(im.url?{url:im.url}:{id:im.id}))}' alt="行程圖片" loading="lazy">`;
 function hydrate(el){el.querySelectorAll("img[data-img]").forEach(async i=>{const s=await getImg(JSON.parse(i.dataset.img));if(s)i.src=s;else i.alt="圖片尚未同步";
@@ -126,7 +152,7 @@ $("#stopForm").addEventListener("submit",async e=>{e.preventDefault();const a=$(
  if($("#sLinkUrl").value.trim()){$("#stopMsg").textContent="網址欄還有內容，請先按「加入」或清空";return}
  let mode=$("#sMode").value;if(mode==="__custom")mode=$("#sModeCustom").value.trim()||"其他";const id=editing||uid();
  await Promise.all(Object.entries(pend).filter(([k])=>dImgs.some(i=>i.id===k)).map(([k,v])=>putImg(k,v)));
- const prev=st.itin[id];if(prev&&prev.imgs)prev.imgs.forEach(i=>{if(!i.url&&!dImgs.some(n=>n.id===i.id)){idb.del(i.id).catch(()=>{});if(cloud)fetch(`${imgBase()}/${i.id}.json`,{method:"DELETE"}).catch(()=>{})}});
+ const prev=st.itin[id];if(prev&&prev.imgs)prev.imgs.forEach(i=>{if(!i.url&&!dImgs.some(n=>n.id===i.id)){idb.del(i.id).catch(()=>{});if(auth)fbFetch(`tripimg/${FB_CODE}/${i.id}`,{method:"DELETE"}).catch(()=>{})}});
  commit("itin",{id,day:DAYS[cur].id,t:b?`${a}–${b}`:`${a}–`,title,mode,dur:$("#sDur").value.trim(),detail:$("#sDetail").value.trim(),note:$("#sNote").value.trim(),move:$("#sMove").checked,links:dLinks,imgs:dImgs});
  $("#stopDlg").close();renderDays()});
 $("#editDay").addEventListener("click",()=>{const d=DAYS[cur];const i=st.dayinfo[d.id]||d;$("#dTheme").value=i.theme||"";$("#dStay").value=i.stay||"";$("#dayDlg").showModal()});
@@ -174,18 +200,27 @@ function renderPack(){const items=live("pack"),done=items.filter(i=>i.done).leng
  $("#packList").querySelectorAll("[data-pe]").forEach(b=>b.addEventListener("click",()=>{const it=st.pack[b.dataset.pe];const n=prompt("修改物品名稱",it.name);if(n&&n.trim()){commit("pack",{...it,name:n.trim().slice(0,60)});renderPack()}}));
  $("#packList").querySelectorAll("[data-pd]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除？")){remove("pack",b.dataset.pd);renderPack()}}))}
 
-/* ===== 共編設定／匯出匯入 ===== */
-$("#syncForm").addEventListener("submit",async e=>{e.preventDefault();const url=$("#dbUrl").value.trim(),code=$("#tripCode").value.trim();
- if(!/^https:\/\/[^\s\/]+\.(firebaseio\.com|firebasedatabase\.app)\/?$/.test(url)){$("#syncMsg").textContent="請貼上 Firebase Realtime Database 網址";return}
- if(!/^[A-Za-z0-9_-]{6,40}$/.test(code)){$("#syncMsg").textContent="旅行代碼請用 6–40 個英數字";return}
- cloud={url,code};localStorage.setItem(KEY+"_cloud",JSON.stringify(cloud));$("#syncMsg").textContent="連線中…";await pushAll();renderAll();startPoll();$("#syncMsg").textContent=""});
-$("#syncOff").addEventListener("click",()=>{cloud=null;localStorage.removeItem(KEY+"_cloud");clearInterval(timer);setSync(false)});
+/* ===== 共編設定（白名單登入）／匯出匯入 ===== */
+const authMsgMap={INVALID_LOGIN_CREDENTIALS:"Email 或密碼不正確",EMAIL_NOT_FOUND:"Email 或密碼不正確",INVALID_PASSWORD:"Email 或密碼不正確",INVALID_EMAIL:"Email 格式不正確",USER_DISABLED:"此帳號已被停用"};
+$("#syncForm").addEventListener("submit",async e=>{e.preventDefault();if(auth)return;
+ const email=$("#authEmail").value.trim(),password=$("#authPass").value;
+ if(!email||!password){$("#syncMsg").textContent="請輸入 Email 和密碼";return}
+ $("#syncMsg").textContent="驗證登入中…";$("#authLoginBtn").disabled=true;
+ try{
+  const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_KEY}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,returnSecureToken:true})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.idToken){const code=j.error&&j.error.message||"";$("#syncMsg").textContent=authMsgMap[code]||(/TOO_MANY_ATTEMPTS/.test(code)?"嘗試次數過多，請稍後再試":"登入失敗，請檢查 Email 與密碼");return}
+  auth={email:j.email||email,uid:j.localId,idToken:j.idToken,refreshToken:j.refreshToken,exp:Date.now()+Math.max(60,(Number(j.expiresIn)||3600)-120)*1000};
+  saveAuth();$("#authPass").value="";renderAuthUI();$("#syncMsg").textContent="同步資料中…";
+  const ok=await pushAll();renderAll();if(ok){startPoll();$("#syncMsg").textContent=""}else{$("#syncMsg").textContent=""}
+ }catch(err){$("#syncMsg").textContent="無法連線驗證伺服器，請檢查網路"}finally{$("#authLoginBtn").disabled=false}});
+$("#syncNowBtn").addEventListener("click",async()=>{if(!auth)return;$("#syncMsg").textContent="同步中…";await pushAll();renderAll();$("#syncMsg").textContent=""});
+$("#syncOff").addEventListener("click",()=>{auth=null;saveAuth();clearInterval(timer);$("#authPass").value="";$("#syncMsg").textContent="";renderAuthUI();setSync(false)});
 $("#exportBtn").addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,2)],{type:"application/json"}));a.download="okinawa_trip_data.json";document.body.appendChild(a);a.click();a.remove()});
 $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));save();await pushAll();renderAll();alert("匯入完成")}catch(x){alert("檔案格式不正確")}e.target.value=""});
 
 function renderAll(){renderPeople();renderHotel();if(!document.querySelector("dialog[open]"))renderDays();renderExp();renderPack()}
-if(cloud){$("#dbUrl").value=cloud.url;$("#tripCode").value=cloud.code}
-renderAll();setSync(!!cloud);if(cloud){pull();startPoll()}
-window.addEventListener("online",()=>{if(cloud)pushAll().then(renderAll)});
+renderAuthUI();renderAll();setSync(!!auth);if(auth){pull();startPoll()}
+window.addEventListener("online",()=>{if(auth)pushAll().then(renderAll)});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();

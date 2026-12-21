@@ -173,11 +173,14 @@ body{background:#0f1b28}.stop,.days button,input,select,textarea{background:#1b2
 <div class="card"><h2>🤝 和旅伴一起編輯</h2><div class="sync" id="syncState"></div>
 <h3>旅伴名稱</h3>
 <form class="row" id="peopleForm"><div><label for="n1">旅伴 1</label><input id="n1" maxlength="20"></div><div><label for="n2">旅伴 2</label><input id="n2" maxlength="20"></div><div><button class="btn" type="submit">儲存名稱</button></div></form>
-<h3>雲端共編（Firebase Realtime Database）</h3>
+<h3>🔒 雲端共編（限白名單帳號登入）</h3>
+<p class="muted" style="margin:4px 0 10px">資料庫已鎖定僅允許授權帳號讀寫，登入後手機與旅伴約每 8 秒自動同步文字與圖片。</p>
 <form class="row" id="syncForm">
-<div style="grid-column:1/-1"><label for="dbUrl">資料庫網址</label><input id="dbUrl" type="url" placeholder="https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app"></div>
-<div><label for="tripCode">旅行代碼</label><input id="tripCode" maxlength="40" placeholder="英數字 6–40 碼"></div>
-<div><button class="btn" type="submit">連線</button></div><div><button class="btn ghost" type="button" id="syncOff">停用雲端</button></div>
+<div><label for="authEmail">帳號 Email</label><input id="authEmail" type="email" autocomplete="username" placeholder="輸入 Firebase 授權 Email" required></div>
+<div><label for="authPass">密碼</label><input id="authPass" type="password" autocomplete="current-password" placeholder="輸入密碼" required></div>
+<div><button class="btn" type="submit" id="authLoginBtn">登入並同步</button></div>
+<div><button class="btn ghost" type="button" id="syncNowBtn" hidden>立即同步</button></div>
+<div><button class="btn ghost" type="button" id="syncOff" hidden>登出（切回本機）</button></div>
 </form><div class="msg" id="syncMsg" aria-live="polite"></div>
 <h3>備用：檔案交換</h3>
 <div class="toolbar"><button class="btn ghost" type="button" id="exportBtn">匯出資料</button>
@@ -196,13 +199,13 @@ body{background:#0f1b28}.stop,.days button,input,select,textarea{background:#1b2
 <li>網站要先放到 https 網址（GitHub Pages）。</li>
 <li><b>iPhone</b>：Safari →「分享」→「加入主畫面」。<b>Android</b>：Chrome →「⋮」→「安裝應用程式」。</li>
 <li>iPhone 的 Safari 和主畫面 APP 資料分開存，請固定從主畫面開啟或開雲端共編。</li></ul>
-<h3>3. 雲端共編</h3><ol class="tips">
-<li><code>console.firebase.google.com</code> 建立專案 → Build →「Realtime Database」→ 建立（位置選 asia-southeast1）。</li>
-<li>「規則」貼上教學中的規則並發布（開放 trips 與 tripimg）。</li>
-<li>在「🤝 共編設定」貼上資料庫網址、設定旅行代碼 → 連線；旅伴做相同設定。</li></ol>
+<h3>3. 雲端共編（帳號白名單）</h3><ol class="tips">
+<li>本手冊已綁定私有 Firebase 資料庫，並鎖定僅授權帳號（UID 白名單）可讀寫。</li>
+<li>在「🤝 共編設定」輸入授權的 Email 與密碼 → 按「登入並同步」即可，手機與旅伴約每 8 秒自動同步。</li>
+<li>密碼不會存在本機；如需換帳號或只用本機模式，按「登出（切回本機）」即可。</li></ol>
 <h3>4. 注意</h3><ul class="tips">
-<li>知道網址和代碼的人都能讀寫，請不要記錄個資或卡號。同時改同一筆，以最後儲存為準。</li>
-<li>連結預覽用免費服務 Microlink（每天約 25 次），抓不到時只顯示網域。</li></ul></div>
+<li>僅授權帳號可讀寫雲端資料，訂房代號、訂位資訊、旅遊備忘可放心記錄；信用卡完整卡號與安全碼仍建議存於系統錢包或密碼管理器。</li>
+<li>同時改同一筆資料時，以最後儲存者為準。連結預覽使用免費服務 Microlink（每天約 25 次），抓不到時只顯示網域。</li></ul></div>
 </section>
 </main>
 
