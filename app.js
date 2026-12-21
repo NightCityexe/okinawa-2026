@@ -59,9 +59,9 @@ async function pushAll(){if(!auth)return false;try{const g=await fbFetch(`trips/
 function renderAuthUI(){const on=!!auth;
  $("#authEmail").disabled=on;$("#authPass").disabled=on;if(on)$("#authEmail").value=auth.email||"";
  $("#authLoginBtn").hidden=on;$("#syncNowBtn").hidden=!on;$("#syncOff").hidden=!on}
-function setSync(ok,msg){const el=$("#syncState"),bn=$("#syncBanner");
- if(!auth){el.className="sync";el.textContent=msg||"目前為「本機模式」：資料只存在這台裝置。登入授權帳號即可同步。";bn.style.display=msg?"block":"none";bn.textContent=msg||"";return}
- el.className="sync"+(ok?" on":"");el.textContent=ok?`🔒 已登入雲端（${auth.email}），約每 8 秒自動同步。`:msg;bn.style.display=ok?"none":"block";bn.textContent=ok?"":msg}
+function setSync(ok,msg){const el=$("#syncState"),bn=$("#syncBanner"),chip=$("#syncChip"),ct=$("#syncChipText");
+ if(!auth){el.className="sync";el.textContent=msg||"目前為「本機模式」：資料只存在這台裝置。登入授權帳號即可同步。";bn.style.display=msg?"block":"none";bn.textContent=msg||"";if(chip){chip.classList.remove("on");ct.textContent="本機"}return}
+ el.className="sync"+(ok?" on":"");el.textContent=ok?`🔒 已登入雲端（${auth.email}），約每 8 秒自動同步。`:msg;bn.style.display=ok?"none":"block";bn.textContent=ok?"":msg;if(chip){chip.classList.toggle("on",!!ok);ct.textContent=ok?"已同步":"待連線"}}
 let timer=null;function startPoll(){clearInterval(timer);if(auth)timer=setInterval(()=>{if(!document.querySelector("dialog[open]"))pull()},8000)}
 function commit(k,o){o.u=Date.now();st[k][o.id]=o;save();put(`${k}/${o.id}`,o)}
 function remove(k,id){const o=st[k][id];if(o)commit(k,{id,deleted:true,day:o.day})}
@@ -96,9 +96,10 @@ function linkCard(L){const u=safeUrl(L.url);if(!u)return"";const ic=isMap(u)?"�
  return `<a class="lcard" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><div class="lim" ${bg}>${bg?"":ic}</div><div class="lbody"><div class="lt">${esc(L.title||host(u))}</div>${L.desc?`<div class="ld">${esc(L.desc)}</div>`:""}<div class="ls"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host(u))}&sz=32" alt="" onerror="this.remove()">${esc(L.site||host(u))}</div></div></a>`}
 
 /* ===== 分頁 ===== */
-document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
- document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));
- document.querySelectorAll("section.page").forEach(p=>p.classList.toggle("active",p.id===b.dataset.page));window.scrollTo({top:0})}));
+const goPage=id=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));
+ document.querySelectorAll("section.page").forEach(p=>p.classList.toggle("active",p.id===id));window.scrollTo({top:0})};
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.page)));
+if($("#syncChip"))$("#syncChip").addEventListener("click",()=>goPage("p5"));
 
 /* ===== 住宿 ===== */
 function renderHotel(){const w='<span class="tag warn">待確認</span>';$("#ciView").innerHTML=st.info.ci?esc(st.info.ci):w;$("#coView").innerHTML=st.info.co?esc(st.info.co):w;$("#hnView").innerHTML=st.info.note?esc(st.info.note):"—"}
@@ -112,10 +113,10 @@ const startOf=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||"");return m?m[1]*60+ +m[
 function renderDays(){const d=DAYS[cur];const info=st.dayinfo[d.id]&&!st.dayinfo[d.id].deleted?st.dayinfo[d.id]:d;
  $("#dayTabs").innerHTML=DAYS.map((x,i)=>`<button type="button" class="${i===cur?"active":""}" data-i="${i}" role="tab"><b>${x.id}</b><span>${x.date}（${x.wd}）</span></button>`).join("");
  $("#dayTabs").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{cur=+b.dataset.i;renderDays()}));
- $("#daySummary").innerHTML=`<h2>${d.id}｜2026/${d.date}（${d.wd}）</h2><div>${esc(info.theme)}</div><div class="muted">🏨 住宿：${esc(info.stay)}</div>`;
+ $("#daySummary").innerHTML=`<h2>${d.id} · 2026/${d.date}（${d.wd}）</h2><div class="day-theme">${esc(info.theme)}</div><div class="day-stay">🏨 ${esc(info.stay)}</div>`;
  const stops=live("itin").filter(x=>x.day===d.id).sort((a,b)=>startOf(a.t)-startOf(b.t));
  const tl=$("#timeline");tl.classList.toggle("editing",editMode);
- tl.innerHTML=(stops.length?stops.map(s=>`<div class="stop ${s.move?"move":""}"><div class="time">${esc(s.t)}</div><div class="title">${esc(s.title)}</div><div><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}</div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}<div class="edit-actions"><button type="button" class="btn ghost sm" data-se="${s.id}">編輯</button><button type="button" class="btn danger sm" data-sd="${s.id}">刪除</button></div></div>`).join(""):`<div class="stop muted">這天還沒有行程。</div>`)+`<div class="stop stay"><div class="title">🏨 今晚住宿：${esc(info.stay)}</div></div>`;
+ tl.innerHTML=(stops.length?stops.map(s=>`<div class="stop ${s.move?"move":""}"><div class="stop-top"><span class="time">${esc(s.t)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}</div><div class="title">${esc(s.title)}</div><div class="badges"><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span></div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}<div class="edit-actions"><button type="button" class="btn ghost sm" data-se="${s.id}">編輯</button><button type="button" class="btn danger sm" data-sd="${s.id}">刪除</button></div></div>`).join(""):`<div class="stop muted">這天還沒有行程。</div>`)+`<div class="stop stay"><div class="title" style="margin:0">🏨 今晚住宿：${esc(info.stay)}</div></div>`;
  hydrate(tl);
  tl.querySelectorAll("[data-se]").forEach(b=>b.addEventListener("click",()=>openStop(st.itin[b.dataset.se])));
  tl.querySelectorAll("[data-sd]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除這一站？")){remove("itin",b.dataset.sd);renderDays()}}));
@@ -178,7 +179,7 @@ const fmt=(n,c)=>(c==="JPY"?"¥":"NT$")+Math.round(n).toLocaleString();
 function renderExp(){const list=live("exp").sort((a,b)=>a.date>b.date?1:a.date<b.date?-1:a.u-b.u);const rate=parseFloat(st.rate),ok=isFinite(rate)&&rate>0;
  if(document.activeElement!==$("#rate"))$("#rate").value=st.rate||"";
  const tot={JPY:0,TWD:0};list.forEach(x=>tot[x.cur]+=x.amt);
- $("#sumBox").innerHTML=`<div class="box">日圓合計<b>${fmt(tot.JPY,"JPY")}</b></div><div class="box">台幣合計<b>${fmt(tot.TWD,"TWD")}</b></div><div class="box">總計（折台幣）<b>${ok?fmt(tot.TWD+tot.JPY*rate,"TWD"):"請填匯率"}</b></div><div class="box">筆數<b>${list.length}</b></div>`;
+ $("#sumBox").innerHTML=`<div class="box">日圓合計<b>${fmt(tot.JPY,"JPY")}</b></div><div class="box">台幣合計<b>${fmt(tot.TWD,"TWD")}</b></div><div class="box hi">總計（折台幣）<b>${ok?fmt(tot.TWD+tot.JPY*rate,"TWD"):"請填匯率"}</b></div><div class="box">筆數<b>${list.length} 筆</b></div>`;
  const cats={};list.forEach(x=>{cats[x.cat]=cats[x.cat]||{JPY:0,TWD:0};cats[x.cat][x.cur]+=x.amt});
  $("#catTable").innerHTML="<tr><th>分類</th><th class='num'>JPY</th><th class='num'>TWD</th></tr>"+(Object.keys(cats).length?Object.entries(cats).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${fmt(v.JPY,"JPY")}</td><td class="num">${fmt(v.TWD,"TWD")}</td></tr>`).join(""):"<tr><td colspan='3' class='muted'>尚無資料</td></tr>");
  const ppl=st.people,paid={};ppl.forEach(p=>paid[p]=0);let shared=0;
