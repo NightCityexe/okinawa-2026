@@ -380,6 +380,28 @@ ul.tips li::marker,ol.tips li::marker{color:var(--sea)}
 .book-row .bk-t{font-weight:700;font-size:.93rem}
 .book-row .bk-m{font-size:.82rem;color:var(--muted);margin-top:2px}
 
+/* Private VJW QR Section */
+.vjw-lock{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:13px 14px;border-radius:14px;
+  background:var(--surface-2);border:1.5px dashed var(--line-s);
+  font-size:.85rem;color:var(--ink-2);
+}
+.vjw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-top:10px}
+.vjw-card{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:16px;
+  padding:10px;text-align:center;display:flex;flex-direction:column;gap:8px;
+}
+.vjw-card img{
+  width:100%;aspect-ratio:3/4;object-fit:contain;background:#fff;
+  border-radius:12px;border:1px solid var(--line);cursor:zoom-in;padding:4px;
+}
+.vjw-name{font-weight:800;font-size:.88rem;color:var(--ink);word-break:break-word}
+.vjw-acts{display:flex;justify-content:center;gap:6px}
+#imgView.qr{background:#fff}
+#imgView.qr img{max-height:88dvh;padding:12px;background:#fff}
+#imgView.qr .cl{background:rgba(19,37,53,.82);color:#fff}
+
 /* ===== Day Selector & Itinerary Timeline ===== */
 .days{
   display:grid;
@@ -981,6 +1003,18 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
           <li>手提行李 7kg（含免稅品）；行動電源須隨身</li>
         </ul>
       </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2><span class="sec-ico">🛂</span>Visit Japan Web（入境 QR 碼）</h2>
+      <a href="https://vjw-lp.digital.go.jp/zh-hant/" target="_blank" rel="noopener noreferrer" class="btn ghost sm" style="text-decoration:none">官網 ↗</a>
+    </div>
+    <div id="vjwBox"></div>
+    <div class="toolbar" id="vjwBar" style="margin:12px 0 0" hidden>
+      <label class="btn sm" style="margin:0;cursor:pointer">＋ 上傳 VJW 截圖<input type="file" id="vjwFile" accept="image/*" multiple hidden></label>
+      <span class="muted" id="vjwMsg" aria-live="polite" style="align-self:center;font-size:.8rem"></span>
     </div>
   </div>
 
