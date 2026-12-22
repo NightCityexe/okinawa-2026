@@ -464,8 +464,49 @@ ul.tips li::marker,ol.tips li::marker{color:var(--sea)}
   position:relative;
   margin-left:10px;
   padding-left:22px;
-  padding-bottom:68px;
+  padding-bottom:16px;
 }
+#p2{padding-bottom:68px}
+.backup-box{
+  margin-top:4px;
+  padding:0;
+  border:1.5px dashed rgba(124,92,191,.35);
+  background:linear-gradient(160deg,#fbf9ff 0%,#ffffff 100%);
+  overflow:hidden;
+}
+.backup-box summary{
+  list-style:none;
+  cursor:pointer;
+  padding:14px 16px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font-weight:800;font-size:.96rem;color:#5b3fa3;
+  user-select:none;
+}
+.backup-box summary::-webkit-details-marker{display:none}
+.backup-box summary .b-left{display:flex;align-items:center;gap:8px}
+.backup-box summary .b-cnt{
+  font-size:.75rem;font-weight:800;
+  background:rgba(124,92,191,.13);color:#5b3fa3;
+  padding:2px 9px;border-radius:999px;
+}
+.backup-box summary .b-chev{transition:transform .2s ease;font-size:.85rem;color:#7c5cbf}
+.backup-box[open] summary .b-chev{transform:rotate(180deg)}
+.backup-list{padding:0 14px 14px;display:grid;gap:10px}
+.bstop{
+  background:var(--surface);
+  border:1px dashed rgba(124,92,191,.38);
+  border-radius:16px;
+  padding:13px 14px;
+  box-shadow:var(--shadow-sm);
+}
+.bstop .time{font-weight:800;font-size:.86rem;color:#6c4bb8;font-variant-numeric:tabular-nums}
+.bstop .title{font-weight:800;font-size:.96rem;color:var(--ink);margin:2px 0 6px}
+.bstop .badges{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bstop .mode{display:inline-flex;align-items:center;gap:4px;font-size:.76rem;font-weight:700;background:rgba(124,92,191,.12);color:#5b3fa3;border-radius:999px;padding:3px 10px}
+.bstop .dur{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;font-weight:700;background:var(--bg);color:var(--ink-2);border-radius:999px;padding:3px 9px}
+.bstop .detail{font-size:.85rem;color:var(--ink-2);margin-top:8px;word-break:break-word;line-height:1.55}
+.bstop .note{font-size:.82rem;background:var(--sand);border-left:3px solid #e6a941;border-radius:0 10px 10px 0;padding:8px 11px;margin-top:8px;color:#5c4518}
+.b-acts{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .timeline::before{
   content:"";
   position:absolute;
@@ -884,7 +925,12 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
   nav.tabs{background:rgba(15,28,42,.90)}
   .card.stay{background:linear-gradient(160deg,#132232 0%,#153147 100%);border-color:rgba(56,189,248,.22)}
   .stop.stay{background:linear-gradient(135deg,#153147,#132232)}
-  .stop .note{color:#f3d59b}
+  .stop .note,.bstop .note{color:#f3d59b}
+  .backup-box{background:linear-gradient(160deg,#1c1830 0%,#132232 100%);border-color:rgba(167,139,250,.35)}
+  .backup-box summary{color:#c4b5fd}
+  .backup-box summary .b-cnt,.bstop .mode{background:rgba(167,139,250,.18);color:#c4b5fd}
+  .bstop{border-color:rgba(167,139,250,.32)}
+  .bstop .time{color:#c4b5fd}
   .days button.active{background:linear-gradient(145deg,#0ea5e9,#0284c7);border-color:#38bdf8;color:#fff}
   .btn{background:linear-gradient(145deg,#0ea5e9,#0284c7);color:#fff}
   .sum .box.hi{background:linear-gradient(145deg,rgba(56,189,248,.16),rgba(20,184,166,.12))}
@@ -1064,6 +1110,7 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
   <div class="days" id="dayTabs" role="tablist" aria-label="日期"></div>
   <div class="card day-summary" id="daySummary"></div>
   <div class="timeline" id="timeline"></div>
+  <div id="backupWrap"></div>
   <button class="btn fab" type="button" id="addStop">＋ 新增一站</button>
 </section>
 
@@ -1147,10 +1194,10 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 
   <div class="card">
     <h2><span class="sec-ico warn">💾</span>備份與還原</h2>
+    <p class="muted" style="margin:0 0 10px">匯出檔包含所有行程、連結、住宿備註、記帳與行李清單（不含本機上傳的照片檔），可隨時透過「匯入資料」還原。</p>
     <div class="toolbar" style="margin:4px 0 0">
       <button class="btn ghost" type="button" id="exportBtn">匯出 JSON 備份</button>
       <label class="btn ghost" style="margin:0;cursor:pointer">匯入資料<input type="file" id="importFile" accept="application/json,.json" hidden></label>
-      <button class="btn danger" type="button" id="resetItin">還原預設行程</button>
     </div>
   </div>
 </section>
@@ -1160,7 +1207,7 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
     <h2><span class="sec-ico">📖</span>使用教學</h2>
     <h3>1. 編輯行程與資料</h3>
     <ul class="tips">
-      <li><b>每日行程</b>：每張行程卡右上角直接按「✏️ 編輯」即可修改或刪除，右下角浮動「＋ 新增一站」隨時可新增行程（時間採 24 小時制，直接輸入 4 位數字如 <code>1430</code> 會自動轉成 <code>14:30</code>，並依開始時間自動排序）。</li>
+      <li><b>每日行程與備案</b>：每張行程卡右上角按「✏️ 編輯」即可修改或刪除，右下角「＋ 新增一站」隨時可新增（時間採 24 小時制，輸入 <code>1430</code> 自動轉成 <code>14:30</code>）。勾選「☂️ 設為備案」會收錄在當日最下方的折疊備案區，需要時可一鍵「轉為主行程」。</li>
       <li><b>連結與圖片</b>：在編輯視窗貼網址按「加入」會產生預覽卡片；「選圖片」可加照片（自動壓縮），點縮圖放大。</li>
       <li><b>住宿</b>：「航班住宿」→「✏️ 編輯」。</li>
       <li><b>記帳／行李</b>：直接新增、編輯、勾選、刪除，資料自動儲存。</li>
@@ -1206,6 +1253,7 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 <div class="inline" style="margin-top:8px"><input id="sImgUrl" type="url" inputmode="url" placeholder="或貼上圖片網址"><button class="btn sm ghost" type="button" id="sImgUrlAdd">加入</button></div>
 <div class="muted" id="sImgMsg" aria-live="polite"></div><div class="thumbs" id="sImgs"></div></div>
 <label class="chk"><input type="checkbox" id="sMove"> 這是移動段（時間軸以珊瑚橘色顯示）</label>
+<label class="chk"><input type="checkbox" id="sBackup"> ☂️ 設為備案（收錄於當日備案區，不干擾主時間軸）</label>
 <div class="msg" id="stopMsg" aria-live="polite"></div>
 <div class="toolbar" style="margin:4px 0 0"><button class="btn" type="submit" style="flex:1">儲存</button><button class="btn danger" type="button" id="stopDel" hidden>刪除</button><button class="btn ghost" type="button" id="stopCancel">取消</button></div>
 </form></dialog>

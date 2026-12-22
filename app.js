@@ -152,18 +152,29 @@ $("#hotelCancel").addEventListener("click",()=>$("#hotelDlg").close());
 $("#hotelForm").addEventListener("submit",e=>{e.preventDefault();const ci=normTime($("#hCi").value),co=normTime($("#hCo").value);if(ci===null||co===null){alert("時間請輸入 24 小時制（00:00–23:59）");return}st.info={ci:ci||"",co:co||"",note:$("#hNote").value.trim(),u:Date.now()};save();put("info",st.info);renderHotel();$("#hotelDlg").close()});
 
 /* ===== 每日行程 ===== */
-let cur=0,editing=null,dLinks=[],dImgs=[],pend={};
+let cur=0,editing=null,dLinks=[],dImgs=[],pend={},backupOpen={};
 const startOf=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||"");return m?m[1]*60+ +m[2]:9999};
 function renderDays(){const d=DAYS[cur];const info=st.dayinfo[d.id]&&!st.dayinfo[d.id].deleted?st.dayinfo[d.id]:d;
  $("#dayTabs").innerHTML=DAYS.map((x,i)=>`<button type="button" class="${i===cur?"active":""}" data-i="${i}" role="tab"><b>${x.id}</b><span>${x.date}（${x.wd}）</span></button>`).join("");
  $("#dayTabs").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{cur=+b.dataset.i;renderDays()}));
  $("#daySummary").innerHTML=`<div class="day-summary-head"><h2>${d.id} · 2026/${d.date}（${d.wd}）</h2><button type="button" class="btn ghost sm" id="editDay">✏️ 主題／住宿</button></div><div class="day-theme">${esc(info.theme)}</div><div class="day-stay">🏨 ${esc(info.stay)}</div>`;
  $("#editDay").addEventListener("click",()=>{const i=st.dayinfo[d.id]||d;$("#dTheme").value=i.theme||"";$("#dStay").value=i.stay||"";$("#dayDlg").showModal()});
- const stops=live("itin").filter(x=>x.day===d.id).sort((a,b)=>startOf(a.t)-startOf(b.t));
+ const allStops=live("itin").filter(x=>x.day===d.id).sort((a,b)=>startOf(a.t)-startOf(b.t));
+ const stops=allStops.filter(x=>!x.backup),backups=allStops.filter(x=>x.backup);
  const tl=$("#timeline");
- tl.innerHTML=(stops.length?stops.map(s=>`<div class="stop ${s.move?"move":""}"><div class="stop-top"><div class="stop-top-l"><span class="time">${esc(s.t)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}</div><button type="button" class="stop-edit-btn" data-se="${s.id}" aria-label="編輯此站">✏️ 編輯</button></div><div class="title">${esc(s.title)}</div><div class="badges"><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span></div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}</div>`).join(""):`<div class="stop muted">這天還沒有行程。</div>`)+`<div class="stop stay"><div class="title" style="margin:0">🏨 今晚住宿：${esc(info.stay)}</div></div>`;
+ tl.innerHTML=(stops.length?stops.map(s=>`<div class="stop ${s.move?"move":""}"><div class="stop-top"><div class="stop-top-l"><span class="time">${esc(s.t)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}</div><button type="button" class="stop-edit-btn" data-se="${s.id}" aria-label="編輯此站">✏️ 編輯</button></div><div class="title">${esc(s.title)}</div><div class="badges"><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span></div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}</div>`).join(""):`<div class="stop muted">這天還沒有主行程。</div>`)+`<div class="stop stay"><div class="title" style="margin:0">🏨 今晚住宿：${esc(info.stay)}</div></div>`;
  hydrate(tl);
- tl.querySelectorAll("[data-se]").forEach(b=>b.addEventListener("click",()=>openStop(st.itin[b.dataset.se])))}
+ tl.querySelectorAll("[data-se]").forEach(b=>b.addEventListener("click",()=>openStop(st.itin[b.dataset.se])));
+ const bw=$("#backupWrap");
+ if(bw){
+  if(!backups.length){bw.innerHTML=""}
+  else{
+   bw.innerHTML=`<details class="card backup-box" id="backupBox" ${backupOpen[d.id]?"open":""}><summary><span class="b-left">🌂 當日備案 <span class="b-cnt">${backups.length} 項</span></span><span class="b-chev">▼</span></summary><div class="backup-list">${backups.map(s=>`<div class="bstop"><div class="stop-top"><div class="stop-top-l"><span class="time">${esc(s.t)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}</div><div class="b-acts"><button type="button" class="stop-edit-btn" data-bp="${s.id}" title="移到主時間軸">⬆️ 轉主行程</button><button type="button" class="stop-edit-btn" data-se="${s.id}" aria-label="編輯備案">✏️</button></div></div><div class="title">${esc(s.title)}</div><div class="badges"><span class="mode">☂️ 備案</span><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span></div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}</div>`).join("")}</div></details>`;
+   const box=$("#backupBox");
+   box.addEventListener("toggle",()=>{backupOpen[d.id]=box.open});
+   hydrate(bw);
+   bw.querySelectorAll("[data-se]").forEach(b=>b.addEventListener("click",()=>openStop(st.itin[b.dataset.se])));
+   bw.querySelectorAll("[data-bp]").forEach(b=>b.addEventListener("click",()=>{const it=st.itin[b.dataset.bp];if(it){commit("itin",{...it,backup:false});renderDays()}}))}}}
 $("#sMode").addEventListener("change",()=>{$("#sModeCustomWrap").hidden=$("#sMode").value!=="__custom"});
 function renderAttach(){
  $("#sLinks").innerHTML=dLinks.map((L,i)=>`<div class="lrow">${linkCard(L)}<button type="button" class="x" data-lx="${i}" aria-label="移除">✕</button><input data-lt="${i}" value="${esc(L.title)}" maxlength="120" placeholder="自訂標題"></div>`).join("");
@@ -184,7 +195,7 @@ $("#sImgUrlAdd").addEventListener("click",()=>{const u=safeUrl($("#sImgUrl").val
 function openStop(s){editing=s?s.id:null;$("#stopDlgTitle").textContent=s?"編輯行程":"新增一站";$("#stopMsg").textContent="";$("#stopDel").hidden=!s;
  const m=/^(\d{1,2}:\d{2})\D*(\d{1,2}:\d{2})?/.exec(s?s.t:"");const p=x=>x?x.padStart(5,"0"):"";
  $("#sStart").value=m?p(m[1]):"";$("#sEnd").value=m&&m[2]?p(m[2]):"";
- $("#sTitle").value=s?s.title:"";$("#sDur").value=s?s.dur:"";$("#sDetail").value=s?s.detail:"";$("#sNote").value=s?s.note:"";$("#sMove").checked=s?!!s.move:false;
+ $("#sTitle").value=s?s.title:"";$("#sDur").value=s?s.dur:"";$("#sDetail").value=s?s.detail:"";$("#sNote").value=s?s.note:"";$("#sMove").checked=s?!!s.move:false;$("#sBackup").checked=s?!!s.backup:false;
  const mode=s?s.mode:"步行";if([...$("#sMode").options].some(o=>o.value===mode)){$("#sMode").value=mode;$("#sModeCustomWrap").hidden=true}else{$("#sMode").value="__custom";$("#sModeCustom").value=mode;$("#sModeCustomWrap").hidden=false}
  dLinks=JSON.parse(JSON.stringify((s&&s.links)||[]));dImgs=JSON.parse(JSON.stringify((s&&s.imgs)||[]));pend={};
  ["#sLinkMsg","#sImgMsg"].forEach(x=>$(x).textContent="");$("#sLinkUrl").value="";$("#sImgUrl").value="";renderAttach();$("#stopDlg").showModal()}
@@ -201,13 +212,11 @@ $("#stopForm").addEventListener("submit",async e=>{e.preventDefault();const a=no
  let mode=$("#sMode").value;if(mode==="__custom")mode=$("#sModeCustom").value.trim()||"其他";const id=editing||uid();
  await Promise.all(Object.entries(pend).filter(([k])=>dImgs.some(i=>i.id===k)).map(([k,v])=>putImg(k,v)));
  const prev=st.itin[id];if(prev&&prev.imgs)prev.imgs.forEach(i=>{if(!i.url&&!dImgs.some(n=>n.id===i.id)){idb.del(i.id).catch(()=>{});if(auth)fbFetch(`tripimg/${FB_CODE}/${i.id}`,{method:"DELETE"}).catch(()=>{})}});
- commit("itin",{id,day:DAYS[cur].id,t:b?`${a}–${b}`:`${a}–`,title,mode,dur:$("#sDur").value.trim(),detail:$("#sDetail").value.trim(),note:$("#sNote").value.trim(),move:$("#sMove").checked,links:dLinks,imgs:dImgs});
+ const isBak=$("#sBackup").checked;if(isBak)backupOpen[DAYS[cur].id]=true;
+ commit("itin",{id,day:DAYS[cur].id,t:b?`${a}–${b}`:`${a}–`,title,mode,dur:$("#sDur").value.trim(),detail:$("#sDetail").value.trim(),note:$("#sNote").value.trim(),move:$("#sMove").checked,backup:isBak,links:dLinks,imgs:dImgs});
  $("#stopDlg").close();renderDays()});
 $("#dayCancel").addEventListener("click",()=>$("#dayDlg").close());
 $("#dayForm").addEventListener("submit",e=>{e.preventDefault();commit("dayinfo",{id:DAYS[cur].id,theme:$("#dTheme").value.trim(),stay:$("#dStay").value.trim()||"—"});$("#dayDlg").close();renderDays()});
-$("#resetItin").addEventListener("click",()=>{if(!confirm("確定還原成預設行程？新增或修改的行程會被刪除（旅伴也會同步）。"))return;
- const now=Date.now();Object.keys(st.itin).forEach(id=>{st.itin[id]={id,deleted:true,day:st.itin[id].day,u:now}});
- const t={itin:{},dayinfo:{}};seedItin(t,now+1);Object.assign(st.itin,t.itin);Object.assign(st.dayinfo,t.dayinfo);save();pushAll();renderDays()});
 
 /* ===== 旅伴 ===== */
 function renderPeople(){$("#n1").value=st.people[0]||"";$("#n2").value=st.people[1]||"";const v=$("#ePayer").value;$("#ePayer").innerHTML=st.people.map(p=>`<option>${esc(p)}</option>`).join("")+"<option>共同</option>";if(v)$("#ePayer").value=v}
