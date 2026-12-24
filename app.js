@@ -3,10 +3,10 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test(m)?"🚕":/巴士/.test(m)?"🚌":/購物/.test(m)?"🛍️":/用餐/.test(m)?"🍜":/參觀/.test(m)?"🎫":"🚶";
-const COLS=["exp","pack","itin","dayinfo","vjw","esim","esimimg"];
+const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const OFFLINE_CACHE="okinawa-guide-v21";
+const OFFLINE_CACHE="okinawa-guide-v22";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -703,6 +703,99 @@ function renderPack(){const items=live("pack"),done=items.filter(i=>i.done).leng
  $("#packList").querySelectorAll("[data-pe]").forEach(b=>b.addEventListener("click",()=>{const it=st.pack[b.dataset.pe];const n=prompt("修改物品名稱",it.name);if(n&&n.trim()){commit("pack",{...it,name:n.trim().slice(0,60)});renderPack()}}));
  $("#packList").querySelectorAll("[data-pd]").forEach(b=>b.addEventListener("click",()=>{const it=st.pack[b.dataset.pd];removeWithUndo("pack",b.dataset.pd,(it&&it.name)||"行李項目",renderPack)}))}
 
+/* ===== 伴手禮／藥妝採買清單（可附圖＋一鍵轉記帳） ===== */
+let shopPendImg=null,editShopId=null;
+document.querySelectorAll("#p4Seg button").forEach(b=>b.addEventListener("click",()=>{
+ const sub=b.dataset.sub;
+ document.querySelectorAll("#p4Seg button").forEach(x=>x.classList.toggle("active",x===b));
+ if($("#packPane"))$("#packPane").hidden=sub!=="pack";
+ if($("#shopPane"))$("#shopPane").hidden=sub!=="shop";
+}));
+if($("#shImgFile"))$("#shImgFile").addEventListener("change",async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f)return;
+ $("#shImgHint").textContent="壓縮圖片中…";
+ try{shopPendImg=await compress(f,0.78,1000);$("#shImgHint").textContent="✅ 已選好參考照片（儲存後同步）"}
+ catch(err){shopPendImg=null;$("#shImgHint").textContent="圖片讀取失敗（HEIC 請轉 JPG）"}
+});
+if($("#shopForm"))$("#shopForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const name=$("#shName").value.trim();if(!name)return;
+ const prev=editShopId&&st.shop[editShopId];
+ let imgId=(prev&&prev.imgId)||"";
+ if(shopPendImg){imgId="shop_"+uid();await putImg(imgId,shopPendImg);shopPendImg=null}
+ const amtVal=parseFloat($("#shAmt").value);
+ commit("shop",{id:editShopId||uid(),name,forWho:$("#shFor").value.trim(),cur:$("#shCur").value,amt:isFinite(amtVal)&&amtVal>0?amtVal:0,note:$("#shNote").value.trim(),imgId,done:prev?!!prev.done:false});
+ editShopId=null;$("#shSubmit").textContent="＋ 加入採買清單";
+ $("#shName").value="";$("#shFor").value="";$("#shAmt").value="";$("#shNote").value="";$("#shImgHint").textContent="";
+ renderShop();showToast(`已加入「${name}」到採買清單`);
+});
+function renderShop(){
+ const listEl=$("#shopList");if(!listEl)return;
+ const items=live("shop").sort((a,b)=>(a.done===b.done?(b.u||0)-(a.u||0):(a.done?1:-1)));
+ const done=items.filter(i=>i.done).length;
+ if($("#shopBar"))$("#shopBar").style.width=items.length?done/items.length*100+"%":"0";
+ if($("#shopStat"))$("#shopStat").textContent=`已買 ${done} / ${items.length} 項`;
+ if(!items.length){listEl.innerHTML=`<p class="muted" style="margin:0">採買清單目前是空的。可先記錄親友託買或必買伴手禮，附參考照更不怕買錯！</p>`;return}
+ listEl.innerHTML=items.map(i=>`<div class="shop-item ${i.done?"done":""}">
+  <input type="checkbox" data-sck="${i.id}" ${i.done?"checked":""} aria-label="標記已買">
+  ${i.imgId?`<img class="shop-thumb" data-img='${esc(JSON.stringify({id:i.imgId}))}' alt="${esc(i.name)}" loading="lazy">`:""}
+  <div class="shop-body">
+    <div class="shop-title">${esc(i.name)}</div>
+    <div class="shop-meta">
+      ${i.forWho?`<span class="tag">${esc(i.forWho)}</span>`:""}
+      ${i.amt>0?`<span class="tag ok">預估 ${fmt(i.amt,i.cur||"JPY")}</span>`:""}
+    </div>
+    ${i.note?`<div class="shop-note">${esc(i.note)}</div>`:""}
+    <div class="shop-acts">
+      <button type="button" class="btn sm" data-s2e="${i.id}">💸 轉記帳</button>
+      <button type="button" class="btn ghost sm" data-sed="${i.id}">編輯</button>
+      <button type="button" class="btn danger sm" data-sdel="${i.id}">刪除</button>
+    </div>
+  </div>
+ </div>`).join("");
+ hydrate(listEl);
+ listEl.querySelectorAll("[data-sck]").forEach(c=>c.addEventListener("change",()=>{commit("shop",{...st.shop[c.dataset.sck],done:c.checked});renderShop()}));
+ listEl.querySelectorAll("[data-s2e]").forEach(b=>b.addEventListener("click",()=>{
+  const it=st.shop[b.dataset.s2e];if(!it)return;
+  commit("shop",{...it,done:true});renderShop();
+  goPage("p3");
+  $("#eItem").value=it.forWho?`${it.name}（${it.forWho}）`:it.name;
+  if([...$("#eCat").options].some(o=>o.value==="伴手禮"))$("#eCat").value="伴手禮";
+  setCur(it.cur||"JPY");
+  $("#eAmt").value=it.amt>0?it.amt:"";updateAmtHint();
+  setTimeout(()=>{$("#eAmt").focus();$("#expForm").scrollIntoView({behavior:"smooth",block:"center"})},80);
+  showToast("已帶入記帳（並自動打勾已買），確認金額後按新增即可！");
+ }));
+ listEl.querySelectorAll("[data-sed]").forEach(b=>b.addEventListener("click",()=>{
+  const it=st.shop[b.dataset.sed];if(!it)return;
+  editShopId=it.id;shopPendImg=null;
+  $("#shName").value=it.name;$("#shFor").value=it.forWho||"";$("#shCur").value=it.cur||"JPY";
+  $("#shAmt").value=it.amt>0?it.amt:"";$("#shNote").value=it.note||"";
+  $("#shImgHint").textContent=it.imgId?"已有參考圖（重選可覆蓋）":"";
+  $("#shSubmit").textContent="儲存修改";$("#shopForm").scrollIntoView({behavior:"smooth",block:"center"});
+ }));
+ listEl.querySelectorAll("[data-sdel]").forEach(b=>b.addEventListener("click",()=>{
+  const it=st.shop[b.dataset.sdel];removeWithUndo("shop",b.dataset.sdel,(it&&it.name)||"採買項目",renderShop);
+ }));
+}
+
+/* ===== 一鍵匯出精美 PDF 行程表 ===== */
+if($("#printPdfBtn"))$("#printPdfBtn").addEventListener("click",()=>{
+ const ps=$("#printSheet");if(!ps)return;
+ const daysHtml=DAYS.map(d=>{
+  const info=st.dayinfo[d.id]&&!st.dayinfo[d.id].deleted?st.dayinfo[d.id]:d;
+  const all=live("itin").filter(x=>x.day===d.id).sort((a,b)=>startOf(a.t)-startOf(b.t));
+  const main=all.filter(x=>!x.backup),baks=all.filter(x=>x.backup);
+  return `<div class="ps-day"><h2>${d.id} · ${TRIP_YEAR}/${d.date}（${d.wd}）｜${esc(info.theme)}</h2><div style="font-size:9pt;color:#0b6e99;margin-bottom:6px">🏨 住宿：${esc(info.stay)}</div>`+
+   main.map(s=>`<div class="ps-stop ${s.move?"move":""}"><div class="ps-t">${esc(s.t)} ${s.dur?`(${esc(s.dur)}) `:""}｜${esc(s.title)} [${esc(s.mode)}]</div>${s.detail?`<div class="ps-d">${esc(s.detail)}</div>`:""}${s.note?`<div class="ps-n">💡 ${esc(s.note)}</div>`:""}</div>`).join("")+
+   (baks.length?baks.map(s=>`<div class="ps-stop bak"><div class="ps-t">[備案] ${esc(s.t)}｜${esc(s.title)}</div>${s.detail?`<div class="ps-d">${esc(s.detail)}</div>`:""}</div>`).join(""):"")+`</div>`;
+ }).join("");
+ ps.innerHTML=`<h1>沖繩四天三夜旅遊手冊</h1><div class="ps-sub">2026/12/26（六）– 12/29（二）｜匯出時間：${new Date().toLocaleString("zh-TW",{hour12:false})}</div>`+
+  `<h2>🏨 住宿與航班</h2><table><tr><th>項目</th><th>資訊</th></tr><tr><td>去程 / 回程</td><td>樂桃 MM922（12/26 09:45–12:25）／ MM925（12/29 13:35–14:20）</td></tr><tr><td>飯店</td><td>里士滿酒店那霸久茂地（リッチモンドホテル那覇久茂地）｜〒900-0015 沖縄県那覇市久茂地2-23-12</td></tr><tr><td>備註</td><td>${esc(st.info.note||"")}</td></tr></table>`+
+  daysHtml;
+ window.print();
+});
+
 /* ===== 共編設定（白名單登入）／匯出匯入 ===== */
 const authMsgMap={INVALID_LOGIN_CREDENTIALS:"Email 或密碼不正確",EMAIL_NOT_FOUND:"Email 或密碼不正確",INVALID_PASSWORD:"Email 或密碼不正確",INVALID_EMAIL:"Email 格式不正確",USER_DISABLED:"此帳號已被停用"};
 $("#syncForm").addEventListener("submit",async e=>{e.preventDefault();if(auth)return;
@@ -763,11 +856,11 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=21","./app.js?v=21","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=22","./app.js?v=22","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
-  ["vjw","esimimg"].forEach(c=>live(c).forEach(x=>{if(x.imgId)cloudImgs.push({id:x.imgId})}));
+  ["vjw","esimimg","shop"].forEach(c=>live(c).forEach(x=>{if(x.imgId)cloudImgs.push({id:x.imgId})}));
   live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.id&&!im.url)cloudImgs.push(im)}));
  }
  const list=[...urls],total=list.length+cloudImgs.length;let done=0,ok=0;
@@ -801,11 +894,22 @@ if($("#offlineClearBtn"))$("#offlineClearBtn").addEventListener("click",async()=
  showToast("🗑️ 已清除離線快取，釋放空間完成");
 });
 
-function renderAll(){renderPeople();renderVjw();renderEsim();renderHotel();if(!document.querySelector("dialog[open]"))renderDays();renderExp();renderPack()}
+function renderAll(){renderPeople();renderVjw();renderEsim();renderHotel();if(!document.querySelector("dialog[open]"))renderDays();renderExp();renderPack();renderShop()}
 renderAuthUI();renderAll();setSync(!!auth);if(auth){pull();startPoll()}
 if(getLiveState().di>=0)jumpToNow(false);
 setInterval(()=>{if(!document.querySelector("dialog[open]")&&$("#p2").classList.contains("active"))renderDays()},60000);
 window.addEventListener("offline",()=>setSync(false,"📴 目前離線中，變更會暫存本機"));
 window.addEventListener("online",()=>{if(auth){setSync(false,"",true);pushAll().then(ok=>{renderAll();if(ok)showToast("☁️ 網路已恢復，已自動同步資料")})}});
-if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js?v=21").catch(()=>{});
+if($("#updateReloadBtn"))$("#updateReloadBtn").addEventListener("click",()=>location.reload());
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+ const hadCtrl=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl&&$("#updateBar"))$("#updateBar").hidden=false});
+ navigator.serviceWorker.register("sw.js?v=22").then(reg=>{
+  reg.addEventListener("updatefound",()=>{
+   const nw=reg.installing;if(!nw)return;
+   nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller&&$("#updateBar"))$("#updateBar").hidden=false});
+  });
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&navigator.onLine)reg.update().catch(()=>{})});
+ }).catch(()=>{});
+}
 })();
