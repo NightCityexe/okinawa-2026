@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test(m)?"🚕":/巴士/.test(m)?"🚌":/購物/.test(m)?"🛍️":/用餐/.test(m)?"🍜":/參觀/.test(m)?"🎫":"🚶";
-const COLS=["exp","pack","itin","dayinfo","vjw"];
+const COLS=["exp","pack","itin","dayinfo","vjw","esim","esimimg"];
 const KEY="okinawa2026_v2";
 
 /* ===== 資料 ===== */
@@ -59,7 +59,7 @@ async function pushAll(){if(!auth)return false;try{const g=await fbFetch(`trips/
 function renderAuthUI(){const on=!!auth;
  $("#authEmail").disabled=on;$("#authPass").disabled=on;if(on)$("#authEmail").value=auth.email||"";
  $("#authLoginBtn").hidden=on;$("#syncNowBtn").hidden=!on;$("#syncOff").hidden=!on;
- if($("#vjwBox"))renderVjw()}
+ if($("#vjwBox"))renderVjw();if($("#esimBox"))renderEsim()}
 function setSync(ok,msg){const el=$("#syncState"),bn=$("#syncBanner"),chip=$("#syncChip"),ct=$("#syncChipText");
  if(!auth){el.className="sync";el.textContent=msg||"目前為「本機模式」：資料只存在這台裝置。登入授權帳號即可同步。";bn.style.display=msg?"block":"none";bn.textContent=msg||"";if(chip){chip.classList.remove("on");ct.textContent="本機"}return}
  el.className="sync"+(ok?" on":"");el.textContent=ok?`🔒 已登入雲端（${auth.email}），約每 8 秒自動同步。`:msg;bn.style.display=ok?"none":"block";bn.textContent=ok?"":msg;if(chip){chip.classList.toggle("on",!!ok);ct.textContent=ok?"已同步":"待連線"}}
@@ -76,10 +76,88 @@ async function getImg(im){if(im.url)return im.url;let d=null;try{d=await idb.get
 async function putImg(id,data){try{await idb.set(id,data)}catch(e){}if(auth){try{await fbFetch(`tripimg/${FB_CODE}/${id}`,{method:"PUT",body:JSON.stringify(data)})}catch(e){}}}
 function compress(f,q=0.72,max=1280){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",q))};im.onerror=()=>rej(0);im.src=fr.result};fr.onerror=()=>rej(0);fr.readAsDataURL(f)})}
 const imgTag=im=>`<img data-img='${esc(JSON.stringify(im.url?{url:im.url}:{id:im.id}))}' alt="行程圖片" loading="lazy">`;
+/* ===== 全螢幕可自由縮放／拖曳＋左右滑／方向鍵切換＋下載檢視器 ===== */
+let ivScale=1,ivX=0,ivY=0,ivDrag=false,ivSX=0,ivSY=0,ivPinchDist=0,ivPinchStart=1,ivLastTap=0;
+let ivList=[],ivIdx=0,ivSwipeX=0,ivSwipeY=0,ivSwiping=false;
+function applyIv(){
+ const im=$("#imgViewImg"),rs=$("#ivReset");
+ ivScale=Math.min(5,Math.max(1,Math.round(ivScale*100)/100));
+ if(ivScale<=1){ivX=0;ivY=0}
+ else{const maxX=window.innerWidth*(ivScale-1)*0.65,maxY=window.innerHeight*(ivScale-1)*0.65;ivX=Math.max(-maxX,Math.min(maxX,ivX));ivY=Math.max(-maxY,Math.min(maxY,ivY))}
+ if(im)im.style.transform=`translate3d(${ivX}px,${ivY}px,0) scale(${ivScale})`;
+ if(rs)rs.textContent=Math.round(ivScale*100)+"%";
+}
+function updateIvNav(){
+ const multi=ivList.length>1,pv=$("#ivPrev"),nx=$("#ivNext"),ct=$("#ivCount");
+ if(pv){pv.hidden=!multi;pv.disabled=ivIdx<=0}
+ if(nx){nx.hidden=!multi;nx.disabled=ivIdx>=ivList.length-1}
+ if(ct){ct.hidden=!multi;ct.textContent=`${ivIdx+1} / ${ivList.length}`}
+}
+function ivStep(d){const n=ivIdx+d;if(n<0||n>=ivList.length)return;ivIdx=n;ivScale=1;ivX=0;ivY=0;$("#imgViewImg").src=ivList[ivIdx];applyIv();updateIvNav()}
+function openImgView(src,qrMode,list,idx){
+ ivList=(Array.isArray(list)&&list.length)?list:[src];
+ ivIdx=typeof idx==="number"&&idx>=0&&idx<ivList.length?idx:Math.max(0,ivList.indexOf(src));
+ ivScale=1;ivX=0;ivY=0;$("#imgView").classList.toggle("qr",!!qrMode);$("#imgViewImg").src=ivList[ivIdx]||src;
+ applyIv();updateIvNav();$("#imgView").showModal();
+}
 function hydrate(el,qrMode=false){el.querySelectorAll("img[data-img]").forEach(async i=>{const s=await getImg(JSON.parse(i.dataset.img));if(s)i.src=s;else i.alt="圖片尚未同步";
- i.onerror=()=>{i.style.display="none"};i.onclick=()=>{if(i.src){$("#imgView").classList.toggle("qr",!!qrMode);$("#imgViewImg").src=i.src;$("#imgView").showModal()}}})}
+ i.onerror=()=>{i.style.display="none"};i.onclick=()=>{
+  if(!i.src)return;
+  const grp=i.closest(".gallery,.vjw-grid,.thumbs");
+  const sibs=grp?[...grp.querySelectorAll("img")].filter(x=>x.src&&x.style.display!=="none"):[i];
+  openImgView(i.src,qrMode,sibs.map(x=>x.src),Math.max(0,sibs.indexOf(i)));
+ }})}
 $("#imgViewClose").addEventListener("click",()=>$("#imgView").close());
-$("#imgView").addEventListener("click",e=>{if(e.target.id!=="imgViewClose")$("#imgView").close()});
+if($("#ivSave"))$("#ivSave").addEventListener("click",async()=>{
+ const src=$("#imgViewImg").src;if(!src)return;
+ const btn=$("#ivSave");btn.disabled=true;const orig=btn.textContent;btn.textContent="處理中…";
+ try{
+  const res=await fetch(src);const blob=await res.blob();
+  const ext=(blob.type&&blob.type.includes("png"))?"png":"jpg";
+  const fn=`okinawa2026_${Date.now().toString().slice(-6)}.${ext}`;
+  const isTouch=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches;
+  const file=new File([blob],fn,{type:blob.type||"image/jpeg"});
+  if(isTouch&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"沖繩旅遊手冊圖片"})}
+  else{const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+ }catch(err){if(err&&err.name!=="AbortError")window.open(src,"_blank","noopener")}
+ finally{btn.disabled=false;btn.textContent=orig}
+});
+if($("#ivPrev"))$("#ivPrev").addEventListener("click",()=>ivStep(-1));
+if($("#ivNext"))$("#ivNext").addEventListener("click",()=>ivStep(1));
+if($("#ivIn"))$("#ivIn").addEventListener("click",()=>{ivScale=Math.min(5,ivScale+0.5);applyIv()});
+if($("#ivOut"))$("#ivOut").addEventListener("click",()=>{ivScale=Math.max(1,ivScale-0.5);applyIv()});
+if($("#ivReset"))$("#ivReset").addEventListener("click",()=>{ivScale=1;ivX=0;ivY=0;applyIv()});
+window.addEventListener("keydown",e=>{if(!$("#imgView").open)return;if(e.key==="ArrowLeft"){e.preventDefault();ivStep(-1)}else if(e.key==="ArrowRight"){e.preventDefault();ivStep(1)}});
+const ivStage=$("#ivStage");
+if(ivStage){
+ let ivMoved=false,ivDownX=0,ivDownY=0;
+ ivStage.addEventListener("wheel",e=>{e.preventDefault();ivScale=Math.min(5,Math.max(1,ivScale+(e.deltaY<0?0.35:-0.35)));applyIv()},{passive:false});
+ ivStage.addEventListener("dblclick",e=>{e.preventDefault();if(ivScale>1.1){ivScale=1;ivX=0;ivY=0}else ivScale=2.5;applyIv()});
+ ivStage.addEventListener("mousedown",e=>{ivMoved=false;ivDownX=e.clientX;ivDownY=e.clientY;if(ivScale<=1)return;ivDrag=true;ivSX=e.clientX-ivX;ivSY=e.clientY-ivY;ivStage.classList.add("dragging")});
+ window.addEventListener("mousemove",e=>{if(!ivDrag)return;if(Math.hypot(e.clientX-ivDownX,e.clientY-ivDownY)>6)ivMoved=true;ivX=e.clientX-ivSX;ivY=e.clientY-ivSY;applyIv()});
+ window.addEventListener("mouseup",()=>{ivDrag=false;ivStage.classList.remove("dragging")});
+ ivStage.addEventListener("click",e=>{if(ivMoved){ivMoved=false;return}const r=$("#imgViewImg").getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$("#imgView").close()});
+ const tDist=ts=>Math.hypot(ts[0].clientX-ts[1].clientX,ts[0].clientY-ts[1].clientY);
+ ivStage.addEventListener("touchstart",e=>{
+  ivMoved=false;
+  if(e.touches.length===2){ivDrag=false;ivSwiping=false;ivMoved=true;ivPinchDist=tDist(e.touches);ivPinchStart=ivScale}
+  else if(e.touches.length===1){
+   const now=Date.now();
+   if(now-ivLastTap<280){e.preventDefault();ivMoved=true;if(ivScale>1.1){ivScale=1;ivX=0;ivY=0}else ivScale=2.5;applyIv();ivLastTap=0;return}
+   ivLastTap=now;
+   if(ivScale>1.05){ivDrag=true;ivSwiping=false;ivSX=e.touches[0].clientX-ivX;ivSY=e.touches[0].clientY-ivY}
+   else{ivSwiping=true;ivSwipeX=e.touches[0].clientX;ivSwipeY=e.touches[0].clientY}
+  }
+ },{passive:false});
+ ivStage.addEventListener("touchmove",e=>{
+  if(e.touches.length===2&&ivPinchDist>0){e.preventDefault();ivMoved=true;ivScale=ivPinchStart*(tDist(e.touches)/ivPinchDist);applyIv()}
+  else if(e.touches.length===1&&ivDrag&&ivScale>1.05){e.preventDefault();ivMoved=true;ivX=e.touches[0].clientX-ivSX;ivY=e.touches[0].clientY-ivSY;applyIv()}
+ },{passive:false});
+ ivStage.addEventListener("touchend",e=>{
+  if(ivSwiping&&ivScale<=1.05&&e.changedTouches.length===1){const dx=e.changedTouches[0].clientX-ivSwipeX,dy=e.changedTouches[0].clientY-ivSwipeY;if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.2){ivMoved=true;ivStep(dx<0?1:-1)}}
+  if(e.touches.length<2)ivPinchDist=0;if(e.touches.length===0){ivDrag=false;ivSwiping=false}
+ });
+}
 
 /* ===== 連結預覽 ===== */
 const safeUrl=u=>{try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.href:null}catch(e){return null}};
@@ -131,7 +209,90 @@ document.querySelectorAll(".time-in").forEach(el=>{
   el.value=d.length>2?d.slice(0,2)+":"+d.slice(2):d});
  el.addEventListener("blur",()=>{const n=normTime(el.value);if(n)el.value=n})});
 
-/* ===== 私人 VJW 入境 QR 碼（僅白名單登入可見） ===== */
+/* ===== 拖曳排序＋私人 VJW／eSIM（僅白名單登入可見） ===== */
+function reorderByIdx(col,list,from,to,renderFn){
+ if(from===to||from<0||to<0||from>=list.length||to>=list.length)return;
+ const arr=[...list];const [m]=arr.splice(from,1);arr.splice(to,0,m);
+ const base=Date.now();
+ arr.forEach((it,idx)=>commit(col,{...it,created:base+idx*10}));
+ renderFn();
+}
+function enableDragSort(container,sel,onMove){
+ if(!container)return;
+ const items=[...container.querySelectorAll(sel)];
+ if(items.length<2)return;
+ const clearCls=()=>items.forEach(x=>x.classList.remove("dragging","drag-over"));
+ const hitIdx=(rects,cx,cy)=>{for(let k=0;k<rects.length;k++){const r=rects[k];if(cx>=r.left-10&&cx<=r.right+10&&cy>=r.top-10&&cy<=r.bottom+10)return k}return -1};
+ items.forEach((el,i)=>{
+  el.classList.add("sortable");
+  el.addEventListener("dragstart",e=>e.preventDefault());
+  el.addEventListener("contextmenu",e=>{if(e.target.closest("img"))e.preventDefault()});
+  el.querySelectorAll("img").forEach(im=>{im.setAttribute("draggable","false");im.addEventListener("dragstart",e=>e.preventDefault())});
+  let tActive=false,tSx=0,tSy=0,tOx=0,tOy=0,tOver=i,tGhost=null,tRects=[];
+  const tClean=()=>{if(tGhost){tGhost.remove();tGhost=null}clearCls();tActive=false};
+  el.addEventListener("touchstart",e=>{
+   if(e.touches.length!==1||e.target.closest("button"))return;
+   const t=e.touches[0],r=el.getBoundingClientRect();
+   tActive=false;tOver=i;tSx=t.clientX;tSy=t.clientY;tOx=t.clientX-r.left;tOy=t.clientY-r.top;
+  },{passive:true});
+  el.addEventListener("touchmove",e=>{
+   if(e.touches.length!==1)return;
+   const t=e.touches[0];
+   if(!tActive){
+    if(Math.hypot(t.clientX-tSx,t.clientY-tSy)<8)return;
+    tActive=true;el.classList.add("dragging");
+    const r=el.getBoundingClientRect();tRects=items.map(x=>x.getBoundingClientRect());
+    tGhost=el.cloneNode(true);tGhost.classList.remove("dragging","drag-over");tGhost.classList.add("drag-ghost");
+    tGhost.style.width=r.width+"px";tGhost.style.height=r.height+"px";tGhost.style.left=r.left+"px";tGhost.style.top=r.top+"px";
+    (el.closest("dialog")||document.body).appendChild(tGhost);
+   }
+   e.preventDefault();
+   if(tGhost){tGhost.style.left=(t.clientX-tOx)+"px";tGhost.style.top=(t.clientY-tOy)+"px"}
+   const ti=hitIdx(tRects,t.clientX,t.clientY);
+   items.forEach(x=>x.classList.remove("drag-over"));
+   if(ti>=0&&ti!==i){items[ti].classList.add("drag-over");tOver=ti}else tOver=i;
+  },{passive:false});
+  const tEnd=()=>{
+   if(!tActive)return;const to=tOver;tClean();
+   const stopClk=ce=>{ce.stopPropagation();ce.preventDefault()};
+   window.addEventListener("click",stopClk,{capture:true,once:true});
+   setTimeout(()=>window.removeEventListener("click",stopClk,{capture:true}),250);
+   if(to>=0&&to!==i)onMove(i,to);
+  };
+  el.addEventListener("touchend",tEnd);el.addEventListener("touchcancel",tClean);
+  el.addEventListener("mousedown",e=>{
+   if(e.button!==0||e.target.closest("button"))return;
+   e.preventDefault();
+   const sx=e.clientX,sy=e.clientY,r=el.getBoundingClientRect(),ox=sx-r.left,oy=sy-r.top;
+   let active=false,overIdx=i,ghost=null,rects=[];
+   const onMv=ev=>{
+    if(!active){
+     if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<6)return;
+     active=true;el.classList.add("dragging");rects=items.map(x=>x.getBoundingClientRect());
+     ghost=el.cloneNode(true);ghost.classList.remove("dragging","drag-over");ghost.classList.add("drag-ghost");
+     ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";ghost.style.left=r.left+"px";ghost.style.top=r.top+"px";
+     (el.closest("dialog")||document.body).appendChild(ghost);
+    }
+    ev.preventDefault();
+    if(ghost){ghost.style.left=(ev.clientX-ox)+"px";ghost.style.top=(ev.clientY-oy)+"px"}
+    const ti=hitIdx(rects,ev.clientX,ev.clientY);
+    items.forEach(x=>x.classList.remove("drag-over"));
+    if(ti>=0&&ti!==i){items[ti].classList.add("drag-over");overIdx=ti}else overIdx=i;
+   };
+   const onUp=()=>{
+    if(ghost){ghost.remove();ghost=null}clearCls();
+    window.removeEventListener("mousemove",onMv);window.removeEventListener("mouseup",onUp);
+    if(active){
+     const stopClk=ce=>{ce.stopPropagation();ce.preventDefault()};
+     window.addEventListener("click",stopClk,{capture:true,once:true});
+     setTimeout(()=>window.removeEventListener("click",stopClk,{capture:true}),120);
+     if(overIdx>=0&&overIdx!==i)onMove(i,overIdx);
+    }
+   };
+   window.addEventListener("mousemove",onMv);window.addEventListener("mouseup",onUp);
+  });
+ });
+}
 function renderVjw(){
  const box=$("#vjwBox"),bar=$("#vjwBar");if(!box)return;
  if(!auth){bar.hidden=true;box.innerHTML=`<div class="vjw-lock"><span>🔒 VJW QR 碼含護照與入境個資，僅登入授權帳號後可檢視與上傳（不放公開網頁）。</span><button type="button" class="btn sm" id="vjwGoLogin">前往登入</button></div>`;
@@ -139,8 +300,9 @@ function renderVjw(){
  bar.hidden=false;
  const list=live("vjw").sort((a,b)=>(a.created||a.u||0)-(b.created||b.u||0));
  if(!list.length){box.innerHTML=`<div class="vjw-lock"><span>尚未上傳 VJW 截圖。點下方按鈕從手機相簿選取 2 張 QR 碼，就會加密同步至你們兩人的私人雲端，下飛機無網路也能離線放大掃描！</span></div>`;return}
- box.innerHTML=`<div class="vjw-grid">`+list.map(v=>`<div class="vjw-card"><div class="vjw-name">${esc(v.name||"VJW QR")}</div>${imgTag({id:v.imgId})}<div class="vjw-acts"><button type="button" class="btn ghost sm" data-ve="${v.id}">改名</button><button type="button" class="btn danger sm" data-vd="${v.id}">刪除</button></div></div>`).join("")+`</div>`;
+ box.innerHTML=`<div class="vjw-grid">`+list.map(v=>`<div class="vjw-card"><div class="vjw-name">${esc(v.name||"VJW QR")}</div>${imgTag({id:v.imgId})}<div class="vjw-acts"><button type="button" class="btn ghost sm" data-ve="${v.id}">改名</button><button type="button" class="btn danger sm" data-vd="${v.id}">刪除</button></div></div>`).join("")+`</div>`+(list.length>1?`<div class="drag-hint">💡 直接拖曳圖片即可調整順序</div>`:"");
  hydrate(box,true);
+ enableDragSort(box.querySelector(".vjw-grid"),".vjw-card",(f,t)=>reorderByIdx("vjw",list,f,t,renderVjw));
  box.querySelectorAll("[data-ve]").forEach(b=>b.addEventListener("click",()=>{const it=st.vjw[b.dataset.ve];const n=prompt("輸入顯示名稱（例如：WEI-CHEN、SHU-TING）",it.name||"");if(n&&n.trim()){commit("vjw",{...it,name:n.trim().slice(0,40)});renderVjw()}}));
  box.querySelectorAll("[data-vd]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除此張 VJW QR 碼？")){const it=st.vjw[b.dataset.vd];if(it&&it.imgId){idb.del(it.imgId).catch(()=>{});if(auth)fbFetch(`tripimg/${FB_CODE}/${it.imgId}`,{method:"DELETE"}).catch(()=>{})}remove("vjw",b.dataset.vd);renderVjw()}}))}
 if($("#vjwFile"))$("#vjwFile").addEventListener("change",async e=>{
@@ -154,6 +316,50 @@ if($("#vjwFile"))$("#vjwFile").addEventListener("change",async e=>{
   catch(err){bad=1}}
  $("#vjwMsg").textContent=bad?"部分圖片讀不到（HEIC 請改用 JPG）":"已同步至私人雲端！點 QR 碼可全螢幕放大";
  renderVjw()});
+
+/* ===== 私人 eSIM 啟用碼與 QR 截圖（僅白名單登入可見） ===== */
+let editEsimId=null;
+function renderEsim(){
+ const box=$("#esimBox"),bar=$("#esimImgBar"),addBtn=$("#addEsim");if(!box)return;
+ if(!auth){
+  if(bar)bar.hidden=true;if(addBtn)addBtn.hidden=true;
+  box.innerHTML=`<div class="vjw-lock"><span>🔒 eSIM 啟用碼與 QR 截圖含私人資訊，僅登入授權帳號後可檢視與編輯（不放公開網頁）。</span><button type="button" class="btn sm" id="esimGoLogin">前往登入</button></div>`;
+  $("#esimGoLogin").addEventListener("click",()=>goPage("p5"));return;
+ }
+ if(bar)bar.hidden=false;if(addBtn)addBtn.hidden=false;
+ const codes=live("esim").sort((a,b)=>(a.created||a.u||0)-(b.created||b.u||0));
+ const imgs=live("esimimg").sort((a,b)=>(a.created||a.u||0)-(b.created||b.u||0));
+ if(!codes.length&&!imgs.length){
+  box.innerHTML=`<div class="vjw-lock"><span>尚未新增 eSIM 資料。點右上角「＋ 新增 eSIM」存入啟用碼（支援一鍵複製），或點下方按鈕上傳 eSIM QR 截圖！</span></div>`;return;
+ }
+ let html="";
+ if(codes.length){
+  html+=`<div class="esim-list">`+codes.map(c=>`<div class="esim-item"><div class="esim-top"><div class="esim-name">${esc(c.name)}</div><button type="button" class="stop-edit-btn" data-ee="${c.id}">✏️ 編輯</button></div><div class="esim-code-row"><div class="esim-code">${esc(c.code)}</div><button type="button" class="btn ghost sm" data-ec="${c.id}">📋 複製</button></div>${c.note?`<div class="esim-note">${esc(c.note)}</div>`:""}</div>`).join("")+`</div>`;
+ }
+ if(imgs.length){
+  html+=`<div class="pass-subhead">📶 已上傳的 eSIM QR 截圖（點圖片可全螢幕再放大檢視）</div><div class="vjw-grid">`+imgs.map(v=>`<div class="vjw-card"><div class="vjw-name">${esc(v.name||"eSIM QR")}</div>${imgTag({id:v.imgId})}<div class="vjw-acts"><button type="button" class="btn ghost sm" data-ei-re="${v.id}">改名</button><button type="button" class="btn danger sm" data-ei-del="${v.id}">刪除</button></div></div>`).join("")+`</div>`+(imgs.length>1?`<div class="drag-hint">💡 直接拖曳圖片即可調整順序</div>`:"");
+ }
+ box.innerHTML=html;hydrate(box,true);
+ enableDragSort(box.querySelector(".vjw-grid"),".vjw-card",(f,t)=>reorderByIdx("esimimg",imgs,f,t,renderEsim));
+ box.querySelectorAll("[data-ee]").forEach(b=>b.addEventListener("click",()=>openEsim(st.esim[b.dataset.ee])));
+ box.querySelectorAll("[data-ec]").forEach(b=>b.addEventListener("click",async()=>{
+  const it=st.esim[b.dataset.ec];if(!it)return;
+  try{await navigator.clipboard.writeText(it.code);b.textContent="已複製 ✓";setTimeout(()=>b.textContent="📋 複製",1500)}catch(err){prompt("長按複製代碼：",it.code)}
+ }));
+ box.querySelectorAll("[data-ei-re]").forEach(b=>b.addEventListener("click",()=>{const it=st.esimimg[b.dataset.eiRe];const n=prompt("輸入 eSIM 截圖名稱",it.name||"");if(n&&n.trim()){commit("esimimg",{...it,name:n.trim().slice(0,40)});renderEsim()}}));
+ box.querySelectorAll("[data-ei-del]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除此張 eSIM QR 截圖？")){const it=st.esimimg[b.dataset.eiDel];if(it&&it.imgId){idb.del(it.imgId).catch(()=>{});if(auth)fbFetch(`tripimg/${FB_CODE}/${it.imgId}`,{method:"DELETE"}).catch(()=>{})}remove("esimimg",b.dataset.eiDel);renderEsim()}}));
+}
+function openEsim(c){editEsimId=c?c.id:null;$("#esimDlgTitle").textContent=c?"編輯 eSIM 代碼":"新增 eSIM 代碼";$("#esimMsg").textContent="";$("#esimDel").hidden=!c;$("#esName").value=c?c.name:"";$("#esCode").value=c?c.code:"";$("#esNote").value=c?c.note||"":"";$("#esimDlg").showModal()}
+if($("#addEsim"))$("#addEsim").addEventListener("click",()=>openEsim(null));
+if($("#esimCancel"))$("#esimCancel").addEventListener("click",()=>$("#esimDlg").close());
+if($("#esimDel"))$("#esimDel").addEventListener("click",()=>{if(editEsimId&&confirm("確定刪除此筆代碼？")){remove("esim",editEsimId);$("#esimDlg").close();renderEsim()}});
+if($("#esimForm"))$("#esimForm").addEventListener("submit",e=>{e.preventDefault();const name=$("#esName").value.trim(),code=$("#esCode").value.trim();if(!name||!code){$("#esimMsg").textContent="請填寫名稱與代碼";return}const prev=editEsimId&&st.esim[editEsimId];commit("esim",{id:editEsimId||uid(),name,code,note:$("#esNote").value.trim(),created:(prev&&prev.created)||Date.now()});$("#esimDlg").close();renderEsim()});
+if($("#esimImgFile"))$("#esimImgFile").addEventListener("change",async e=>{
+ const fs=[...e.target.files].slice(0,6);e.target.value="";if(!fs.length||!auth)return;
+ $("#esimImgMsg").textContent="上傳與同步中…";let bad=0;const existing=live("esimimg").length;
+ for(let i=0;i<fs.length;i++){try{const data=await compress(fs[i],0.92,1600);const imgId="esimimg_"+uid();await putImg(imgId,data);commit("esimimg",{id:uid(),name:`eSIM QR ${existing+i+1}`,imgId,created:Date.now()+i})}catch(err){bad=1}}
+ $("#esimImgMsg").textContent=bad?"部分圖片讀不到（HEIC 請改用 JPG）":"已同步至私人雲端！點圖片可全螢幕放大";renderEsim();
+});
 
 /* ===== 住宿 ===== */
 function renderHotel(){$("#ciView").textContent=st.info.ci?st.info.ci:"14:00 後";$("#coView").textContent=st.info.co?st.info.co:"11:00 前";$("#hnView").innerHTML=st.info.note?esc(st.info.note):'<span class="muted">點右上角「✏️ 編輯」可填寫私人訂單編號（僅白名單帳號可見）</span>'}
@@ -190,15 +396,16 @@ function renderAttach(){
  $("#sLinks").innerHTML=dLinks.map((L,i)=>`<div class="lrow">${linkCard(L)}<button type="button" class="x" data-lx="${i}" aria-label="移除">✕</button><input data-lt="${i}" value="${esc(L.title)}" maxlength="120" placeholder="自訂標題"></div>`).join("");
  $("#sLinks").querySelectorAll("[data-lx]").forEach(b=>b.addEventListener("click",()=>{dLinks.splice(+b.dataset.lx,1);renderAttach()}));
  $("#sLinks").querySelectorAll("[data-lt]").forEach(i=>i.addEventListener("change",()=>{dLinks[+i.dataset.lt].title=i.value.trim();renderAttach()}));
- $("#sImgs").innerHTML=dImgs.map((im,i)=>`<div class="thumb">${pend[im.id]?`<img src="${pend[im.id]}" alt="新圖片">`:imgTag(im)}<button type="button" data-ix="${i}" aria-label="移除">✕</button></div>`).join("");
- hydrate($("#sImgs"));$("#sImgs").querySelectorAll("[data-ix]").forEach(b=>b.addEventListener("click",()=>{dImgs.splice(+b.dataset.ix,1);renderAttach()}))}
+ $("#sImgs").innerHTML=dImgs.map((im,i)=>`<div class="thumb">${pend[im.id]?`<img src="${pend[im.id]}" alt="新圖片">`:imgTag(im)}<button type="button" class="x" data-ix="${i}" aria-label="移除">✕</button></div>`).join("")+(dImgs.length>1?`<div class="drag-hint" style="flex-basis:100%">💡 直接拖曳圖片即可調整順序</div>`:"");
+ hydrate($("#sImgs"));$("#sImgs").querySelectorAll("[data-ix]").forEach(b=>b.addEventListener("click",()=>{dImgs.splice(+b.dataset.ix,1);renderAttach()}));
+ enableDragSort($("#sImgs"),".thumb",(f,t)=>{const [m]=dImgs.splice(f,1);dImgs.splice(t,0,m);renderAttach()});}
 $("#sLinkAdd").addEventListener("click",async()=>{const u=safeUrl($("#sLinkUrl").value.trim());
  if(!u){$("#sLinkMsg").textContent="請貼上 http 或 https 開頭的網址";return}if(dLinks.length>=10){$("#sLinkMsg").textContent="每站最多 10 個連結";return}
  $("#sLinkMsg").textContent="產生預覽中…";$("#sLinkAdd").disabled=true;const L=await preview(u);$("#sLinkAdd").disabled=false;
  $("#sLinkMsg").textContent=L.fail?"抓不到預覽，已先加入，可在下方自訂標題。":"";delete L.fail;dLinks.push(L);$("#sLinkUrl").value="";renderAttach()});
 $("#sLinkUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#sLinkAdd").click()}});
 $("#sImgFile").addEventListener("change",async e=>{const fs=[...e.target.files].slice(0,10);e.target.value="";
- if(dImgs.length+fs.length>12){$("#sImgMsg").textContent="每站最多 12 張圖片";return}$("#sImgMsg").textContent="處理圖片中…";let bad=0;
+ if(dImgs.length+fs.length>30){$("#sImgMsg").textContent="每站最多 30 張圖片";return}$("#sImgMsg").textContent="處理圖片中…";let bad=0;
  for(const f of fs){try{const d=await compress(f);const id="img_"+uid();pend[id]=d;dImgs.push({id})}catch(x){bad=1}}
  $("#sImgMsg").textContent=bad?"有圖片讀不到（HEIC 請改用 JPG）":"";renderAttach()});
 $("#sImgUrlAdd").addEventListener("click",()=>{const u=safeUrl($("#sImgUrl").value.trim());if(!u){$("#sImgMsg").textContent="請貼上 http 或 https 開頭的圖片網址";return}dImgs.push({id:"url_"+uid(),url:u});$("#sImgUrl").value="";$("#sImgMsg").textContent="";renderAttach()});
@@ -250,6 +457,16 @@ if($("#peopleCancel"))$("#peopleCancel").addEventListener("click",()=>$("#people
 if($("#peopleDlgForm"))$("#peopleDlgForm").addEventListener("submit",e=>{e.preventDefault();if(updatePeople($("#pn1").value,$("#pn2").value))$("#peopleDlg").close()});
 
 /* ===== 記帳 ===== */
+function setCur(c){$("#eCur").value=c;document.querySelectorAll("#curSeg button").forEach(b=>b.classList.toggle("active",b.dataset.cur===c));updateAmtHint()}
+function updateAmtHint(){
+ const el=$("#amtHint");if(!el)return;
+ const v=parseFloat($("#eAmt").value),c=$("#eCur").value,r=parseFloat(st.rate);
+ if(!isFinite(v)||v<=0){el.textContent="";return}
+ if(c==="TWD"){el.textContent=`台幣 NT$${Math.round(v).toLocaleString()} 直接入帳`;return}
+ el.textContent=isFinite(r)&&r>0?`約折台幣 NT$${Math.round(v*r).toLocaleString()}（1 JPY = ${r}）`:"填下方匯率可即時換算台幣";
+}
+document.querySelectorAll("#curSeg button").forEach(b=>b.addEventListener("click",()=>setCur(b.dataset.cur)));
+$("#eAmt").addEventListener("input",updateAmtHint);
 $("#eCat").addEventListener("change",()=>{$("#eCatCustomWrap").hidden=$("#eCat").value!=="__custom"});
 $("#ePayer").addEventListener("change",()=>{$("#ePayerCustomWrap").hidden=$("#ePayer").value!=="__custom"});
 let editExp=null;
@@ -257,8 +474,8 @@ $("#expForm").addEventListener("submit",e=>{e.preventDefault();const amt=parseFl
  let payer=$("#ePayer").value;if(payer==="__custom")payer=$("#ePayerCustom").value.trim();
  if(!item){$("#expMsg").textContent="請輸入項目";return}if(!isFinite(amt)||amt<0||amt>1e9){$("#expMsg").textContent="請輸入 0 以上的有效金額";return}if(!cat){$("#expMsg").textContent="請輸入自訂分類";return}if(!payer){$("#expMsg").textContent="請輸入自訂付款人";return}
  commit("exp",{id:editExp||uid(),date:$("#eDate").value,item,cat,amt,cur:$("#eCur").value,payer});
- editExp=null;$("#eSubmit").textContent="新增";$("#expMsg").textContent="";$("#eItem").value="";$("#eAmt").value="";if($("#ePayer").value==="__custom")$("#ePayerCustom").value="";renderExp()});
-$("#rate").addEventListener("input",()=>{st.rate=$("#rate").value;save();put("rate",st.rate);renderExp()});
+ editExp=null;$("#eSubmit").textContent="新增";$("#expMsg").textContent="";$("#eItem").value="";$("#eAmt").value="";if($("#ePayer").value==="__custom")$("#ePayerCustom").value="";updateAmtHint();renderExp()});
+$("#rate").addEventListener("input",()=>{st.rate=$("#rate").value;save();put("rate",st.rate);updateAmtHint();renderExp()});
 const fmt=(n,c)=>(c==="JPY"?"¥":"NT$")+Math.round(n).toLocaleString();
 function renderExp(){const list=live("exp").sort((a,b)=>a.date>b.date?1:a.date<b.date?-1:a.u-b.u);const rate=parseFloat(st.rate),ok=isFinite(rate)&&rate>0;
  if(document.activeElement!==$("#rate"))$("#rate").value=st.rate||"";
@@ -276,7 +493,7 @@ function renderExp(){const list=live("exp").sort((a,b)=>a.date>b.date?1:a.date<b
  $("#expTable").querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click",()=>{const x=st.exp[b.dataset.ed];editExp=x.id;$("#eDate").value=x.date;$("#eItem").value=x.item;
   const has=[...$("#eCat").options].some(o=>o.value===x.cat);$("#eCat").value=has?x.cat:"__custom";$("#eCatCustomWrap").hidden=has;if(!has)$("#eCatCustom").value=x.cat;
   const hasP=[...$("#ePayer").options].some(o=>o.value===x.payer&&o.value!=="__custom");$("#ePayer").value=hasP?x.payer:"__custom";$("#ePayerCustomWrap").hidden=hasP;if(!hasP)$("#ePayerCustom").value=x.payer;
-  $("#eAmt").value=x.amt;$("#eCur").value=x.cur;$("#eSubmit").textContent="儲存修改";$("#expForm").scrollIntoView({behavior:"smooth"})}))}
+  $("#eAmt").value=x.amt;setCur(x.cur);$("#eSubmit").textContent="儲存修改";$("#expForm").scrollIntoView({behavior:"smooth"})}))}
 
 /* ===== 行李 ===== */
 $("#packForm").addEventListener("submit",e=>{e.preventDefault();const n=$("#pName").value.trim();if(!n)return;commit("pack",{id:uid(),name:n,cat:$("#pCat").value,done:false});$("#pName").value="";renderPack()});
@@ -306,8 +523,8 @@ $("#syncOff").addEventListener("click",()=>{auth=null;saveAuth();clearInterval(t
 $("#exportBtn").addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,2)],{type:"application/json"}));a.download="okinawa_trip_data.json";document.body.appendChild(a);a.click();a.remove()});
 $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));save();await pushAll();renderAll();alert("匯入完成")}catch(x){alert("檔案格式不正確")}e.target.value=""});
 
-function renderAll(){renderPeople();renderVjw();renderHotel();if(!document.querySelector("dialog[open]"))renderDays();renderExp();renderPack()}
+function renderAll(){renderPeople();renderVjw();renderEsim();renderHotel();if(!document.querySelector("dialog[open]"))renderDays();renderExp();renderPack()}
 renderAuthUI();renderAll();setSync(!!auth);if(auth){pull();startPoll()}
 window.addEventListener("online",()=>{if(auth)pushAll().then(renderAll)});
-if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js?v=15").catch(()=>{});
 })();
