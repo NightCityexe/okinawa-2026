@@ -75,13 +75,24 @@ header.hero{
   max-width:860px;
   margin:0 auto;
   display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
-  gap:12px;
+  flex-direction:column;
+  gap:8px;
   position:relative;
   z-index:2;
 }
-.hero-inner>div:first-child{flex:1;min-width:0}
+.hero-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.hero-top-r{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-left:auto;
+}
 .hero-eyebrow{
   display:inline-flex;
   align-items:center;
@@ -96,7 +107,6 @@ header.hero{
   border:1px solid rgba(255,255,255,.22);
   padding:4px 10px;
   border-radius:999px;
-  margin-bottom:8px;
 }
 header.hero h1{
   margin:0;
@@ -1042,18 +1052,22 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 <body>
 <header class="hero">
   <div class="hero-inner">
-    <div>
+    <div class="hero-top">
       <div class="hero-eyebrow">🌺 OKINAWA · 4D3N</div>
+      <div class="hero-top-r">
+        <button type="button" class="hero-pill icon-pill" id="themeToggle" aria-label="切換淺色／深色模式" title="切換淺色／深色模式">🌙</button>
+        <button type="button" class="hero-pill" id="syncChip" title="前往共編設定">
+          <span class="dot"></span><span id="syncChipText">本機</span>
+        </button>
+      </div>
+    </div>
+    <div>
       <h1>沖繩四天三夜旅遊手冊</h1>
       <p>2026/12/26（六）– 12/29（二）｜那霸｜2 人不自駕</p>
     </div>
     <div class="hero-tools">
       <button type="button" class="hero-pill on" id="jumpNowBtn" title="自動定位到目前進行中或下一站行程" hidden>📍 跳到現在</button>
       <button type="button" class="hero-pill" id="searchBtn" title="全手冊快速搜尋">🔍 搜尋</button>
-      <button type="button" class="hero-pill icon-pill" id="themeToggle" aria-label="切換淺色／深色模式" title="切換淺色／深色模式">🌙</button>
-      <button type="button" class="hero-pill" id="syncChip" title="前往共編設定">
-        <span class="dot"></span><span id="syncChipText">本機</span>
-      </button>
     </div>
   </div>
   <svg class="hero-wave" viewBox="0 0 1440 54" preserveAspectRatio="none" aria-hidden="true">
@@ -1500,7 +1514,7 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 <div id="toastBar" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>↩ 復原</button></div>
 
 <footer>資料來源：沖繩四天三夜行程_v4.xlsx（Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
-<script src="data.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="data.js?v=21"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
