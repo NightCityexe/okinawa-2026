@@ -547,13 +547,14 @@ ul.tips li::marker,ol.tips li::marker{color:var(--sea)}
 }
 .backup-box summary .b-chev{transition:transform .2s ease;font-size:.85rem;color:#7c5cbf}
 .backup-box[open] summary .b-chev{transform:rotate(180deg)}
-.backup-list{padding:0 14px 14px;display:grid;gap:10px}
+.backup-list{padding:0 14px 14px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .bstop{
   background:var(--surface);
   border:1px dashed rgba(124,92,191,.38);
   border-radius:16px;
   padding:13px 14px;
   box-shadow:var(--shadow-sm);
+  min-width:0;max-width:100%;overflow:hidden;
 }
 .bstop .time{font-weight:800;font-size:.86rem;color:#6c4bb8;font-variant-numeric:tabular-nums}
 .bstop .title{font-weight:800;font-size:.96rem;color:var(--ink);margin:2px 0 6px}
@@ -1602,8 +1603,8 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 <div id="toastBar" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>↩ 復原</button></div>
 <div id="printSheet" aria-hidden="true"></div>
 
-<footer>資料來源：沖繩四天三夜行程_v4.xlsx（v28，Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
-<script src="data.js?v=28"></script>
-<script src="app.js?v=28"></script>
+<footer>資料來源：沖繩四天三夜行程_v4.xlsx（v29，Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
+<script src="data.js?v=29"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
