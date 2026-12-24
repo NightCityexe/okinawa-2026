@@ -897,7 +897,7 @@ html[data-theme="dark"] .wx-pill{background:linear-gradient(135deg,#0ea5e9,#0284
 .wx-rain{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:700;padding:5px 11px;border-radius:999px;border:0;background:rgba(124,58,237,.16);color:#5b21b6;cursor:pointer}
 html[data-theme="dark"] .wx-rain{background:rgba(167,139,250,.22);color:#c4b5fd}
 .stop.is-now{border:2px solid var(--ok);box-shadow:0 0 0 4px rgba(15,143,99,.14)}
-.stop.is-now::before{border-color:var(--ok);background:var(--ok)}
+.stop.is-now::before{box-shadow:0 0 0 4px var(--bg),0 0 0 7px rgba(15,143,99,.38)}
 .stop.is-next{border:1.5px solid var(--coral)}
 .live-badge{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:800;padding:2px 8px;border-radius:999px}
 .live-badge.now{background:var(--ok-bg);color:var(--ok)}
@@ -1044,6 +1044,7 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
       <p>2026/12/26（六）– 12/29（二）｜那霸｜2 人不自駕</p>
     </div>
     <div class="hero-tools">
+      <button type="button" class="hero-pill on" id="jumpNowBtn" title="自動定位到目前進行中或下一站行程" hidden>📍 跳到現在</button>
       <button type="button" class="hero-pill" id="searchBtn" title="全手冊快速搜尋">🔍 搜尋</button>
       <button type="button" class="hero-pill icon-pill" id="themeToggle" aria-label="切換淺色／深色模式" title="切換淺色／深色模式">🌙</button>
       <button type="button" class="hero-pill" id="syncChip" title="前往共編設定">
@@ -1349,7 +1350,10 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
       <span class="muted" id="offlinePct" style="white-space:nowrap;font-weight:700">0%</span>
     </div>
     <div class="muted" id="offlineStat" style="margin-bottom:10px;font-weight:600">尚未執行離線預載</div>
-    <button class="btn" type="button" id="offlineBtn" style="width:100%">📥 一鍵預載全部照片與資料</button>
+    <div class="toolbar" style="margin:0">
+      <button class="btn" type="button" id="offlineBtn" style="flex:1">📥 一鍵預載全部照片與資料</button>
+      <button class="btn ghost" type="button" id="offlineClearBtn">🗑️ 清除快取</button>
+    </div>
   </div>
 
   <div class="card">
@@ -1490,7 +1494,7 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 <div id="toastBar" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>↩ 復原</button></div>
 
 <footer>資料來源：沖繩四天三夜行程_v4.xlsx（Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
-<script src="data.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="data.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
