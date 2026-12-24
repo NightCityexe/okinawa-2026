@@ -887,6 +887,46 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 .vjw-card.sortable{cursor:grab;user-select:none;-webkit-user-select:none;transition:transform .14s ease,opacity .14s ease}
 .drag-hint{font-size:.75rem;color:var(--muted);margin-top:6px}
 .drag-ghost{position:fixed;pointer-events:none;z-index:99999;opacity:.9;transform:scale(1.06);box-shadow:0 16px 36px rgba(10,55,82,.35);border-radius:14px;overflow:hidden;background:var(--surface)}
+/* ===== v16 Flagship Features CSS ===== */
+.wx-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.wx-pill{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--sea-l);color:var(--sea-d)}
+.wx-rain{display:inline-flex;align-items:center;gap:4px;font-size:.76rem;font-weight:700;padding:4px 10px;border-radius:999px;border:0;background:rgba(124,58,237,.14);color:#5b21b6;cursor:pointer}
+html[data-theme="dark"] .wx-rain{background:rgba(167,139,250,.22);color:#c4b5fd}
+.stop.is-now{border:2px solid var(--ok);box-shadow:0 0 0 4px rgba(15,143,99,.14)}
+.stop.is-now::before{border-color:var(--ok);background:var(--ok)}
+.stop.is-next{border:1.5px solid var(--coral)}
+.live-badge{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:800;padding:2px 8px;border-radius:999px}
+.live-badge.now{background:var(--ok-bg);color:var(--ok)}
+.live-badge.next{background:var(--coral-soft);color:var(--coral)}
+.hl-flash{animation:hlPulse 1.8s ease}
+@keyframes hlPulse{0%,100%{box-shadow:var(--shadow-sm)}25%,65%{box-shadow:0 0 0 4px var(--sea),0 8px 24px rgba(10,126,164,.35)}}
+.stop-acts{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.chip-btn{appearance:none;border:1px solid var(--line-s);background:var(--surface-2);color:var(--ink-2);padding:5px 11px;border-radius:999px;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer;transition:all .15s ease}
+.chip-btn.active{background:var(--sea);color:#fff;border-color:var(--sea)}
+.settle-box{margin-top:12px;display:grid;gap:8px}
+.settle-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-size:.86rem;font-weight:700}
+.settle-item.done{opacity:.58;text-decoration:line-through}
+.calc-card summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:.96rem;color:var(--ink);user-select:none}
+.calc-card summary::-webkit-details-marker{display:none}
+.calc-out{font-size:1.12rem;font-weight:800;color:var(--sea-d);padding:8px 12px;border-radius:12px;background:var(--sea-l);text-align:center;font-variant-numeric:tabular-nums}
+.search-list{display:grid;gap:8px;max-height:55dvh;overflow-y:auto;margin-top:4px}
+.search-item{text-align:left;width:100%;appearance:none;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:14px;padding:10px 12px;cursor:pointer;font:inherit;display:grid;gap:3px}
+.search-item:hover{border-color:var(--sea);background:var(--sea-l)}
+.search-meta{font-size:.73rem;font-weight:800;color:var(--sea)}
+.search-title{font-size:.92rem;font-weight:800;color:var(--ink)}
+.search-sub{font-size:.78rem;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#bigCardDlg{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;padding:0;border-radius:0;background:#ffffff;color:#111827}
+#bigCardDlg[open]{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}
+.bc-wrap{max-width:720px;width:100%;text-align:center;display:grid;gap:14px}
+.bc-eyebrow{font-size:.86rem;font-weight:800;color:#475569;letter-spacing:.06em}
+.bc-title{font-size:clamp(1.7rem,6.5vw,3.1rem);font-weight:800;line-height:1.25;color:#0f172a;word-break:break-word}
+.bc-sub{font-size:clamp(1.05rem,3.6vw,1.5rem);font-weight:700;color:#1e293b;background:#f1f5f9;padding:14px 16px;border-radius:16px;word-break:break-word;white-space:pre-line}
+.bc-meta{font-size:.95rem;font-weight:600;color:#475569;white-space:pre-line}
+.bc-acts{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+#toastBar{position:fixed;left:50%;bottom:calc(82px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);z-index:9999;background:rgba(15,23,42,.94);color:#fff;padding:10px 14px;border-radius:999px;font-size:.84rem;font-weight:700;display:flex;align-items:center;gap:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;max-width:calc(100vw - 24px)}
+#toastBar.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+#toastBar button{appearance:none;border:0;background:#fbbf24;color:#111827;font:inherit;font-size:.8rem;font-weight:800;padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .thumb button.x,.lrow button.x{
   position:absolute;top:-7px;right:-7px;width:26px;height:26px;
   border-radius:50%;border:2px solid var(--surface);
@@ -1000,6 +1040,7 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
       <p>2026/12/26（六）– 12/29（二）｜那霸｜2 人不自駕</p>
     </div>
     <div class="hero-tools">
+      <button type="button" class="hero-pill" id="searchBtn" title="全手冊快速搜尋">🔍 搜尋</button>
       <button type="button" class="hero-pill icon-pill" id="themeToggle" aria-label="切換淺色／深色模式" title="切換淺色／深色模式">🌙</button>
       <button type="button" class="hero-pill" id="syncChip" title="前往共編設定">
         <span class="dot"></span><span id="syncChipText">本機</span>
@@ -1130,10 +1171,13 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
     </div>
   </div>
 
-  <div class="card stay">
+  <div class="card stay" id="hotelCard">
     <div class="card-head">
       <h2><span class="sec-ico">🏨</span>里士滿酒店那霸久茂地</h2>
-      <button class="btn ghost sm" type="button" id="editHotel">✏️ 編輯</button>
+      <div class="stop-acts">
+        <button class="btn ghost sm" type="button" id="hotelBigCard" title="放大出示給計程車司機看">🗣️ 給司機看</button>
+        <button class="btn ghost sm" type="button" id="editHotel">✏️ 編輯</button>
+      </div>
     </div>
     <div class="hotel-sub">リッチモンドホテル那覇久茂地 · 3 晚 · 2026/7 翻新開幕</div>
     <div class="kv">
@@ -1181,6 +1225,24 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 </section>
 
 <section class="page" id="p3">
+  <details class="card calc-card">
+    <summary><span>🧮 逛街免稅／匯率小計算機（點此展開）</span><span class="chev">▼</span></summary>
+    <div style="margin-top:12px;display:grid;gap:10px">
+      <div class="two">
+        <div><label for="calcJpy">標價（日幣 JPY）</label><input id="calcJpy" type="number" min="0" step="any" inputmode="decimal" placeholder="例：5500"></div>
+        <div>
+          <label>計價方式</label>
+          <div class="cur-seg" id="calcTaxSeg">
+            <button type="button" class="active" data-tax="0">含稅原價</button>
+            <button type="button" data-tax="1">免稅 ÷1.1</button>
+          </div>
+        </div>
+      </div>
+      <div class="calc-out" id="calcOut">輸入日幣即時換算台幣</div>
+      <button type="button" class="btn sm" id="calcApply" style="width:100%">➕ 帶入下方記帳</button>
+    </div>
+  </details>
+
   <div class="card">
     <div class="card-head">
       <h2><span class="sec-ico">💸</span>新增花費</h2>
@@ -1219,10 +1281,16 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
     <div class="tablewrap"><table id="catTable"></table></div>
     <h3>付款人與平均分攤</h3>
     <div class="tablewrap"><table id="payerTable"></table></div>
+    <h3>🤝 結算轉帳建議</h3>
+    <div class="settle-box" id="settleBox"></div>
   </div>
 
   <div class="card">
-    <h2><span class="sec-ico">🧾</span>花費明細</h2>
+    <div class="card-head">
+      <h2><span class="sec-ico">🧾</span>花費明細</h2>
+      <button type="button" class="btn ghost sm" id="expCsvBtn">📥 匯出 CSV</button>
+    </div>
+    <div class="chip-row" id="expFilter"></div>
     <div class="tablewrap"><table id="expTable"></table></div>
   </div>
 </section>
@@ -1267,6 +1335,17 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
       <div><label for="n2">旅伴 2</label><input id="n2" maxlength="20"></div>
       <div><button class="btn" type="submit" style="width:100%">儲存名稱</button></div>
     </form>
+  </div>
+
+  <div class="card" id="offlineCard">
+    <h2><span class="sec-ico ok">✈️</span>出發前全離線預載（免網路也能秒開）</h2>
+    <p class="muted" style="margin:0 0 10px">出發前連家裡或機場 Wi-Fi 按一下，將手冊主程式、行程圖片與雲端 QR 碼一次存到本機快取。</p>
+    <div class="progress-wrap">
+      <div class="progress"><div id="offlineBar"></div></div>
+      <span class="muted" id="offlinePct" style="white-space:nowrap;font-weight:700">0%</span>
+    </div>
+    <div class="muted" id="offlineStat" style="margin-bottom:10px;font-weight:600">尚未執行離線預載</div>
+    <button class="btn" type="button" id="offlineBtn" style="width:100%">📥 一鍵預載全部照片與資料</button>
   </div>
 
   <div class="card">
@@ -1317,6 +1396,7 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
   <div><label for="sEnd">結束時間（24h，可空白）</label><input id="sEnd" class="time-in" type="text" inputmode="numeric" maxlength="5" placeholder="例：14:30"></div>
 </div>
 <div><label for="sTitle">行程／景點</label><input id="sTitle" required maxlength="80"></div>
+<div><label for="sDay">所屬日期（可直接換天搬家）</label><select id="sDay"></select></div>
 <div class="two"><div><label for="sMode">交通方式／類型</label><select id="sMode"><option>步行</option><option>巴士</option><option>步行＋巴士</option><option>單軌</option><option>單軌＋巴士</option><option>計程車</option><option>飛機</option><option>參觀</option><option>用餐</option><option>購物</option><option value="__custom">自行輸入…</option></select></div>
 <div><label for="sDur">預計停留／所需時間</label><input id="sDur" maxlength="20" placeholder="例：1.5 小時"></div></div>
 <div id="sModeCustomWrap" hidden><label for="sModeCustom">自訂交通方式</label><input id="sModeCustom" maxlength="20"></div>
@@ -1377,8 +1457,36 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
   <div class="iv-stage" id="ivStage"><img id="imgViewImg" alt="行程圖片" draggable="false"></div>
   <div class="iv-hint">左右滑／方向鍵換張・雙指縮放・點空白處關閉</div>
 </dialog>
+
+<!-- 全手冊快速搜尋視窗 -->
+<dialog id="searchDlg" aria-label="全手冊搜尋"><form method="dialog" onsubmit="return false">
+  <div class="card-head" style="margin:0">
+    <h2>🔍 全手冊快速搜尋</h2>
+    <button type="button" class="btn ghost sm" id="searchClose">關閉 ✕</button>
+  </div>
+  <input id="qInput" type="search" placeholder="搜尋景點、餐廳、巴士或備註（例：燒肉、美麗海、國際通）" autocomplete="off">
+  <div class="muted" id="searchMeta">輸入關鍵字即時搜尋全部 4 天行程、備案與住宿</div>
+  <div class="search-list" id="searchList"></div>
+</form></dialog>
+
+<!-- 指給司機／店員看 全螢幕大字卡 -->
+<dialog id="bigCardDlg" aria-label="全螢幕大字卡">
+  <div class="bc-wrap">
+    <div class="bc-eyebrow" id="bcEyebrow">出示給司機／店員</div>
+    <div class="bc-title" id="bcTitle"></div>
+    <div class="bc-sub" id="bcSub" hidden></div>
+    <div class="bc-meta" id="bcMeta" hidden></div>
+    <div class="bc-acts">
+      <button type="button" class="btn" id="bcCopy">📋 複製文字</button>
+      <button type="button" class="btn danger" id="bcClose">關閉 ✕</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toastBar" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>↩ 復原</button></div>
+
 <footer>資料來源：沖繩四天三夜行程_v4.xlsx（Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
-<script src="data.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="data.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
