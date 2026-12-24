@@ -47,7 +47,7 @@
   --nav-h:68px;
 }
 
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{
@@ -81,6 +81,7 @@ header.hero{
   position:relative;
   z-index:2;
 }
+.hero-inner>div:first-child{flex:1;min-width:0}
 .hero-eyebrow{
   display:inline-flex;
   align-items:center;
@@ -88,6 +89,7 @@ header.hero{
   font-size:.76rem;
   font-weight:700;
   letter-spacing:.04em;
+  white-space:nowrap;
   background:rgba(255,255,255,.16);
   backdrop-filter:blur(8px);
   -webkit-backdrop-filter:blur(8px);
@@ -565,7 +567,7 @@ ul.tips li::marker,ol.tips li::marker{color:var(--sea)}
   border-color:rgba(240,106,77,.20);
 }
 .stop::after{
-  content:"";position:absolute;left:-23px;top:25px;bottom:-37px;width:2px;
+  content:"";position:absolute;left:-22px;transform:translateX(-50%);top:26px;bottom:-36px;width:2px;
   background:var(--sea);opacity:.55;z-index:0;
 }
 .stop.move::after{background:var(--coral);opacity:.8}
@@ -573,8 +575,8 @@ ul.tips li::marker,ol.tips li::marker{color:var(--sea)}
 .stop::before{
   content:"";
   position:absolute;
-  left:-29px;top:18px;
-  width:14px;height:14px;
+  left:-22px;transform:translateX(-50%);top:18px;
+  width:16px;height:16px;
   border-radius:50%;
   background:var(--surface);
   border:3.5px solid var(--sea);
@@ -896,9 +898,9 @@ html[data-theme="dark"] .wx-pill{background:linear-gradient(135deg,#0ea5e9,#0284
 .wx-row:empty{display:none}
 .wx-rain{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:700;padding:5px 11px;border-radius:999px;border:0;background:rgba(124,58,237,.16);color:#5b21b6;cursor:pointer}
 html[data-theme="dark"] .wx-rain{background:rgba(167,139,250,.22);color:#c4b5fd}
-.stop.is-now{border:2px solid var(--ok);box-shadow:0 0 0 4px rgba(15,143,99,.14)}
+.stop.is-now{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok),0 0 0 4px rgba(15,143,99,.14)}
 .stop.is-now::before{box-shadow:0 0 0 4px var(--bg),0 0 0 7px rgba(15,143,99,.38)}
-.stop.is-next{border:1.5px solid var(--coral)}
+.stop.is-next{border-color:var(--coral);box-shadow:inset 0 0 0 .5px var(--coral),var(--shadow-sm)}
 .live-badge{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:800;padding:2px 8px;border-radius:999px}
 .live-badge.now{background:var(--ok-bg);color:var(--ok)}
 .live-badge.next{background:var(--coral-soft);color:var(--coral)}
@@ -943,6 +945,8 @@ html[data-theme="dark"] .wx-rain{background:rgba(167,139,250,.22);color:#c4b5fd}
 @media (max-width:680px){
   body{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 12px)}
   header.hero{padding:calc(14px + env(safe-area-inset-top,0px)) 16px 34px}
+  .hero-inner{flex-direction:column;gap:10px}
+  .hero-tools{width:100%;justify-content:flex-start;flex-wrap:wrap}
   header.hero h1{font-size:1.28rem}
   header.hero p{font-size:.8rem}
   nav.tabs{
@@ -1368,30 +1372,32 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 
 <section class="page" id="p6">
   <div class="card">
-    <h2><span class="sec-ico">📖</span>使用教學</h2>
-    <h3>1. 編輯行程與資料</h3>
+    <h2><span class="sec-ico">📖</span>使用教學與功能總覽</h2>
+    <h3>1. 每日行程、智慧定位與天氣連動</h3>
     <ul class="tips">
-      <li><b>每日行程與備案</b>：每張行程卡右上角按「✏️ 編輯」即可修改或刪除，右下角「＋ 新增一站」隨時可新增（時間採 24 小時制，輸入 <code>1430</code> 自動轉成 <code>14:30</code>）。勾選「☂️ 設為備案」會收錄在當日最下方的折疊備案區，需要時可一鍵「轉為主行程」。</li>
-      <li><b>連結與圖片</b>：在編輯視窗貼網址按「加入」會產生預覽卡片；「選圖片」可加照片（自動壓縮），點縮圖放大。</li>
-      <li><b>住宿</b>：「航班住宿」→「✏️ 編輯」。</li>
-      <li><b>記帳／行李</b>：直接新增、編輯、勾選、刪除，資料自動儲存。</li>
+      <li><b>📍 今天／下一站自動定位</b>：旅遊期間開啟手冊會自動切換到當天並捲動至正在進行的行程（保留橘＝移動／藍＝景點圓點色，外圍亮綠光暈），顯示 <b>🟢 進行中剩餘時間</b> 與下一站 <b>⏳ 還有多久</b> 倒數；任何分頁點頂部右上角「<b>📍 跳到現在</b>」皆可秒回當下行程。</li>
+      <li><b>🌤️ 當地天氣與雨天備案</b>：每日摘要卡右上角顯示該天城市的氣溫與降雨機率（離線保留最後快取）；降雨機率 ≥ 50% 時自動出現「☔ 點我看雨天備案」按鈕。</li>
+      <li><b>✏️ 編輯、搬家與備案</b>：每站右上角按「✏️ 編輯」可修改、刪除（<b>誤刪有 5 秒「↩ 復原」按鈕</b>）或直接切換「<b>所屬日期</b>」一鍵搬家到別天（時間採純 24 小時制，輸入 <code>1430</code> 自動轉 <code>14:30</code>）。勾選「☂️ 設為備案」可收進當日折疊區並隨時「⬆️ 轉主行程」。</li>
+      <li><b>🗣️ 全螢幕大字卡（給司機／店員看）</b>：飯店卡附「🗣️ 給司機看」、每站行程附「🗣️」按鈕，點一下全螢幕白底超大黑字顯示（附一鍵複製），搭計程車或問路免縮放。</li>
+      <li><b>🔍 全手冊一鍵搜尋</b>：點頂部右上角「🔍 搜尋」可一次搜尋全部 4 天行程、備案與住宿並直接跳轉定位。</li>
     </ul>
-    <h3>2. 安裝成手機 APP</h3>
+    <h3>2. 圖片檢視、拖曳排序與私人票券</h3>
     <ul class="tips">
-      <li><b>iPhone</b>：Safari → 下方「分享」→「加入主畫面」。</li>
-      <li><b>Android</b>：Chrome → 右上「⋮」→「安裝應用程式」。</li>
-      <li>iPhone 的 Safari 與主畫面 APP 本機空間分開，建議固定從主畫面開啟並登入雲端同步。</li>
+      <li><b>🔍 圖片 500% 縮放與下載</b>：點任何圖片或 QR 碼皆支援最高 500% 雙指縮放／滾輪／雙擊放大、拖曳平移、左右滑／方向鍵換張、點空白處關閉，工具列附「<b>⬇ 下載</b>」可存進手機相簿。</li>
+      <li><b>✋ 直接拖曳調整順序</b>：編輯行程圖庫與 VJW／eSIM 截圖卡片皆支援電腦滑鼠與手機直接拖曳排序。</li>
+      <li><b>🔒 VJW 與 eSIM 獨立上鎖</b>：未登入時鎖住隱藏；登入授權帳號後可存入 eSIM 啟用碼（一鍵複製）並上傳 VJW／eSIM QR 截圖同步至私人雲端。</li>
     </ul>
-    <h3>3. 雲端共編（帳號白名單）</h3>
-    <ol class="tips">
-      <li>本手冊已綁定私有 Firebase 資料庫，並鎖定僅授權帳號（UID 白名單）可讀寫。</li>
-      <li>在「共編」輸入授權的 Email 與密碼 → 按「登入並同步」即可，手機與旅伴約每 8 秒自動同步。</li>
-      <li>密碼不會存在本機；如需換帳號或只用本機模式，按「登出（切回本機）」即可。</li>
-    </ol>
-    <h3>4. 注意事項</h3>
+    <h3>3. 記帳、免稅計算機與自動結算</h3>
     <ul class="tips">
-      <li>僅授權帳號可讀寫雲端資料，訂房代號、訂位資訊、旅遊備忘可放心記錄；信用卡完整卡號與安全碼仍建議存於系統錢包或密碼管理器。</li>
-      <li>同時改同一筆資料時，以最後儲存者為準。連結預覽使用免費服務 Microlink（每天約 25 次），抓不到時只顯示網域。</li>
+      <li><b>🧮 逛街免稅／匯率小計算機</b>：記帳頁頂部展開輸入日幣，可切換「含稅原價／免稅 ÷1.1」看台幣，一鍵「➕ 帶入下方記帳」。</li>
+      <li><b>💴／💵 幣別切換與付款人</b>：記帳可一鍵切換日幣／台幣並即時換算；點「✏️ 編輯付款人」修改名稱會同步更新既有明細，也可直接「自行輸入…」。</li>
+      <li><b>🤝 自動結算與匯出 CSV</b>：自動算出誰該轉帳給誰多少錢（可標記「✓ 已結清」）；明細區提供分類篩選與「<b>📥 匯出 CSV</b>」（Excel 直接開啟不亂碼）。</li>
+    </ul>
+    <h3>4. 安裝手機 APP 與出發前全離線預載</h3>
+    <ul class="tips">
+      <li><b>安裝主畫面</b>：iPhone 用 Safari →「分享」→「加入主畫面」；Android 用 Chrome →「⋮」→「安裝應用程式」。右上角可一鍵切換淺色／深色模式。</li>
+      <li><b>✈️ 一鍵全離線預載</b>：出發前連家裡或機場 Wi-Fi，到「共編」頁按「<b>📥 一鍵預載全部照片與資料</b>」跑到 100%，下飛機沒網路也能秒開行程、圖片與 VJW QR；回國後可按「<b>🗑️ 清除快取</b>」一鍵釋放空間（不影響行程與雲端資料）。</li>
+      <li><b>☁️ 雲端共編與隱私</b>：本手冊綁定私有 Firebase 白名單，頂部顯示「已同步／同步中／離線暫存」，離線修改恢復網路後自動補傳。</li>
     </ul>
   </div>
 </section>
@@ -1494,7 +1500,7 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 <div id="toastBar" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>↩ 復原</button></div>
 
 <footer>資料來源：沖繩四天三夜行程_v4.xlsx（Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
-<script src="data.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="data.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
