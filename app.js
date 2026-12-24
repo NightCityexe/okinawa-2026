@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=25;
-const OFFLINE_CACHE="okinawa-guide-v25";
+const APP_VER=26;
+const OFFLINE_CACHE="okinawa-guide-v26";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -486,7 +486,7 @@ function renderDays(){const d=DAYS[cur];const info=st.dayinfo[d.id]&&!st.dayinfo
  const allStops=live("itin").filter(x=>x.day===d.id).sort((a,b)=>startOf(a.t)-startOf(b.t));
  const stops=allStops.filter(x=>!x.backup),backups=allStops.filter(x=>x.backup);
  const nowId=isToday?ls.nowId:null,nowRem=isToday?ls.nowRem:0,nextId=isToday?ls.nextId:null,nextDiff=isToday?ls.nextDiff:0;
- $("#daySummary").innerHTML=`<div class="day-summary-head"><h2>${d.id} · ${TRIP_YEAR}/${d.date}（${d.wd}）${isToday?` <span class="live-badge now">${jn.demo?"模擬今天":"今天"}</span>`:""}</h2><div class="day-head-r"><span id="wxTop"></span><button type="button" class="btn ghost sm" id="editDay">✏️ 主題／住宿</button></div></div><div class="day-theme">${esc(info.theme)}</div><div class="day-stay">🏨 ${esc(info.stay)}</div><div class="wx-row" id="wxRow"></div>`;
+ $("#daySummary").innerHTML=`<div class="day-summary-head"><h2>${d.id} · ${TRIP_YEAR}/${d.date}（${d.wd}）${isToday?` <span class="live-badge now">${jn.demo?"模擬今天":"今天"}</span>`:""}</h2><div class="day-head-r"><span id="wxTop"></span><button type="button" class="btn ghost sm" id="editDay">✏️ 主題／住宿</button></div></div><div class="day-theme">${esc(info.theme)}</div><div class="day-stay">🛏️ ${esc(info.stay)}</div><div class="wx-row" id="wxRow"></div>`;
  $("#editDay").addEventListener("click",()=>{const i=st.dayinfo[d.id]||d;$("#dTheme").value=i.theme||"";$("#dStay").value=i.stay||"";$("#dayDlg").showModal()});
  loadWeather(d.id,d.date).then(wx=>{
   const wt=$("#wxTop"),wr=$("#wxRow");if(!wt||DAYS[cur].id!==d.id||!wx)return;
@@ -498,7 +498,7 @@ function renderDays(){const d=DAYS[cur];const info=st.dayinfo[d.id]&&!st.dayinfo
  const stayText=info.stay||"";
  const isHotelStay=stayText&&!/回台|—/.test(stayText);
  const stayMapUrl=isHotelStay?(/里士滿|久茂地/.test(stayText)?"https://www.google.com/maps/search/?api=1&query=%E6%B2%96%E7%B8%84%E7%9C%8C%E9%82%A3%E8%A6%87%E5%B8%82%E4%B9%85%E8%8C%82%E5%9C%B02-23-12":`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stayText)}`):"";
- const stayCard=`<div class="stop stay"><div class="stay-row"><div class="title" style="margin:0">🏨 今晚住宿：${esc(stayText)}</div>${stayMapUrl?`<div class="stop-acts"><a href="${esc(stayMapUrl)}" target="_blank" rel="noopener noreferrer" class="stop-edit-btn" style="text-decoration:none">📍 地圖導航</a><button type="button" class="stop-edit-btn" id="stayBigBtn" title="放大出示給司機看">🗣️ 給司機看</button></div>`:""}</div></div>`;
+ const stayCard=`<div class="stop stay"><div class="stay-row"><div class="title" style="margin:0">🛏️ 今晚住宿：${esc(stayText)}</div>${stayMapUrl?`<div class="stop-acts"><a href="${esc(stayMapUrl)}" target="_blank" rel="noopener noreferrer" class="stop-edit-btn" style="text-decoration:none">📍 地圖導航</a><button type="button" class="stop-edit-btn" id="stayBigBtn" title="放大出示給司機看">🗣️ 給司機看</button></div>`:""}</div></div>`;
  tl.innerHTML=(stops.length?stops.map(s=>{
   const isN=s.id===nowId,isNx=s.id===nextId;
   const liveTag=isN?`<span class="live-badge now">🟢 進行中${nowRem>0?` · 剩 ${fmtDiff(nowRem)}`:""}</span>`:(isNx?`<span class="live-badge next">⏳ 還有 ${fmtDiff(nextDiff)}</span>`:"");
@@ -795,12 +795,12 @@ if($("#printPdfBtn"))$("#printPdfBtn").addEventListener("click",()=>{
   const info=st.dayinfo[d.id]&&!st.dayinfo[d.id].deleted?st.dayinfo[d.id]:d;
   const all=live("itin").filter(x=>x.day===d.id).sort((a,b)=>startOf(a.t)-startOf(b.t));
   const main=all.filter(x=>!x.backup),baks=all.filter(x=>x.backup);
-  return `<div class="ps-day"><h2>${d.id} · ${TRIP_YEAR}/${d.date}（${d.wd}）｜${esc(info.theme)}</h2><div style="font-size:9pt;color:#0b6e99;margin-bottom:6px">🏨 住宿：${esc(info.stay)}</div>`+
+  return `<div class="ps-day"><h2>${d.id} · ${TRIP_YEAR}/${d.date}（${d.wd}）｜${esc(info.theme)}</h2><div style="font-size:9pt;color:#0b6e99;margin-bottom:6px">🛏️ 住宿：${esc(info.stay)}</div>`+
    main.map(s=>`<div class="ps-stop ${s.move?"move":""}"><div class="ps-t">${esc(s.t)} ${s.dur?`(${esc(s.dur)}) `:""}｜${esc(s.title)} [${esc(s.mode)}]</div>${s.detail?`<div class="ps-d">${esc(s.detail)}</div>`:""}${s.note?`<div class="ps-n">💡 ${esc(s.note)}</div>`:""}</div>`).join("")+
    (baks.length?baks.map(s=>`<div class="ps-stop bak"><div class="ps-t">[備案] ${esc(s.t)}｜${esc(s.title)}</div>${s.detail?`<div class="ps-d">${esc(s.detail)}</div>`:""}</div>`).join(""):"")+`</div>`;
  }).join("");
  ps.innerHTML=`<h1>沖繩四天三夜旅遊手冊</h1><div class="ps-sub">2026/12/26（六）– 12/29（二）｜匯出時間：${new Date().toLocaleString("zh-TW",{hour12:false})}</div>`+
-  `<h2>🏨 住宿與航班</h2><table><tr><th>項目</th><th>資訊</th></tr><tr><td>去程 / 回程</td><td>樂桃 MM922（12/26 09:45–12:25）／ MM925（12/29 13:35–14:20）</td></tr><tr><td>飯店</td><td>里士滿酒店那霸久茂地（リッチモンドホテル那覇久茂地）｜〒900-0015 沖縄県那覇市久茂地2-23-12</td></tr><tr><td>備註</td><td>${esc(st.info.note||"")}</td></tr></table>`+
+  `<h2>🛏️ 住宿與航班</h2><table><tr><th>項目</th><th>資訊</th></tr><tr><td>去程 / 回程</td><td>樂桃 MM922（12/26 09:45–12:25）／ MM925（12/29 13:35–14:20）</td></tr><tr><td>飯店</td><td>里士滿酒店那霸久茂地（リッチモンドホテル那覇久茂地）｜〒900-0015 沖縄県那覇市久茂地2-23-12</td></tr><tr><td>備註</td><td>${esc(st.info.note||"")}</td></tr></table>`+
   daysHtml;
  window.print();
 });
@@ -835,7 +835,7 @@ function runSearch(q){
   if(hay.includes(kw))res.push({type:"stop",day:s.day,id:s.id,backup:!!s.backup,meta:`${s.day} · ${s.t}${s.backup?" · 備案":""}`,title:s.title,sub:s.detail||s.note||""});
  });
  const hHay=`里士滿酒店那霸久茂地 リッチモンドホテル那覇久茂地 久茂地 美栄橋 ${st.info.note||""}`.toLowerCase();
- if(hHay.includes(kw))res.push({type:"hotel",meta:"🏨 住宿",title:"里士滿酒店那霸久茂地",sub:"〒900-0015 沖縄県那覇市久茂地2-23-12"});
+ if(hHay.includes(kw))res.push({type:"hotel",meta:"🛏️ 住宿",title:"里士滿酒店那霸久茂地",sub:"〒900-0015 沖縄県那覇市久茂地2-23-12"});
  meta.textContent=`找到 ${res.length} 筆符合「${q.trim()}」的結果`;
  box.innerHTML=res.length?res.slice(0,40).map((r,i)=>`<button type="button" class="search-item" data-sr="${i}"><div class="search-meta">${esc(r.meta)}</div><div class="search-title">${esc(r.title)}</div>${r.sub?`<div class="search-sub">${esc(r.sub)}</div>`:""}</button>`).join(""):`<div class="muted">找不到符合的項目，換個關鍵字試試看。</div>`;
  box.querySelectorAll("[data-sr]").forEach(b=>b.addEventListener("click",()=>{
@@ -865,7 +865,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=25","./app.js?v=25","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=26","./app.js?v=26","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -947,7 +947,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=25").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=26").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
