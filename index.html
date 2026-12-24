@@ -1212,6 +1212,18 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 
   <div class="card">
     <div class="card-head">
+      <h2><span class="sec-ico">🎫</span>機票／登機證 QR 碼（登入可見）</h2>
+      <button type="button" class="btn sm" id="addFlightCode" hidden>＋ 新增訂位代號</button>
+    </div>
+    <div id="flightBox"></div>
+    <div class="toolbar" id="flightBar" style="margin:12px 0 0" hidden>
+      <label class="btn sm" style="margin:0;cursor:pointer">＋ 上傳機票／登機證 QR<input type="file" id="flightFile" accept="image/*" multiple hidden></label>
+      <span class="muted" id="flightMsg" aria-live="polite" style="align-self:center;font-size:.8rem"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
       <h2><span class="sec-ico">🛂</span>Visit Japan Web（入境 QR 碼）</h2>
       <a href="https://vjw-lp.digital.go.jp/zh-hant/" target="_blank" rel="noopener noreferrer" class="btn ghost sm" style="text-decoration:none">官網 ↗</a>
     </div>
@@ -1590,8 +1602,8 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 <div id="toastBar" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>↩ 復原</button></div>
 <div id="printSheet" aria-hidden="true"></div>
 
-<footer>資料來源：沖繩四天三夜行程_v4.xlsx（v27，Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
-<script src="data.js?v=27"></script>
-<script src="app.js?v=27"></script>
+<footer>資料來源：沖繩四天三夜行程_v4.xlsx（v28，Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
+<script src="data.js?v=28"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

@@ -3,11 +3,11 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test(m)?"🚕":/巴士/.test(m)?"🚌":/購物/.test(m)?"🛍️":/用餐/.test(m)?"🍜":/參觀/.test(m)?"🎫":"🚶";
-const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg"];
+const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=27;
-const OFFLINE_CACHE="okinawa-guide-v27";
+const APP_VER=28;
+const OFFLINE_CACHE="okinawa-guide-v28";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -100,7 +100,7 @@ async function pushAll(){if(!auth)return false;try{const g=await fbFetch(`trips/
 function renderAuthUI(){const on=!!auth;
  $("#authEmail").disabled=on;$("#authPass").disabled=on;if(on)$("#authEmail").value=auth.email||"";
  $("#authLoginBtn").hidden=on;$("#syncNowBtn").hidden=!on;$("#syncOff").hidden=!on;
- if($("#vjwBox"))renderVjw();if($("#esimBox"))renderEsim()}
+ if($("#vjwBox"))renderVjw();if($("#flightBox"))renderFlightQr();if($("#esimBox"))renderEsim()}
 function setSync(ok,msg,syncing){const el=$("#syncState"),bn=$("#syncBanner"),chip=$("#syncChip"),ct=$("#syncChipText");
  if(!auth){el.className="sync";el.textContent=msg||"目前為「本機模式」：資料只存在這台裝置。登入授權帳號即可同步。";bn.style.display=msg?"block":"none";bn.textContent=msg||"";if(chip){chip.classList.remove("on");ct.textContent="本機"}return}
  const nowStr=new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false});
@@ -398,11 +398,57 @@ function renderEsim(){
  box.querySelectorAll("[data-ei-re]").forEach(b=>b.addEventListener("click",()=>{const it=st.esimimg[b.dataset.eiRe];const n=prompt("輸入 eSIM 截圖名稱",it.name||"");if(n&&n.trim()){commit("esimimg",{...it,name:n.trim().slice(0,40)});renderEsim()}}));
  box.querySelectorAll("[data-ei-del]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除此張 eSIM QR 截圖？")){const it=st.esimimg[b.dataset.eiDel];if(it&&it.imgId){idb.del(it.imgId).catch(()=>{});if(auth)fbFetch(`tripimg/${FB_CODE}/${it.imgId}`,{method:"DELETE"}).catch(()=>{})}remove("esimimg",b.dataset.eiDel);renderEsim()}}));
 }
-function openEsim(c){editEsimId=c?c.id:null;$("#esimDlgTitle").textContent=c?"編輯 eSIM 代碼":"新增 eSIM 代碼";$("#esimMsg").textContent="";$("#esimDel").hidden=!c;$("#esName").value=c?c.name:"";$("#esCode").value=c?c.code:"";$("#esNote").value=c?c.note||"":"";$("#esimDlg").showModal()}
-if($("#addEsim"))$("#addEsim").addEventListener("click",()=>openEsim(null));
+/* ===== 私人機票／登機證 QR 碼 & 訂位代號（僅白名單登入可見） ===== */
+let editCodeCol="esim";
+function renderFlightQr(){
+ const box=$("#flightBox"),bar=$("#flightBar"),addBtn=$("#addFlightCode");if(!box)return;
+ if(!auth){
+  if(bar)bar.hidden=true;if(addBtn)addBtn.hidden=true;
+  box.innerHTML=`<div class="vjw-lock"><span>🔒 機票訂位代號與報到／登機證 QR 碼含個資，僅登入授權帳號後可檢視與上傳（不放公開網頁）。</span><button type="button" class="btn sm" id="flightGoLogin">前往登入</button></div>`;
+  $("#flightGoLogin").addEventListener("click",()=>goPage("p5"));return;
+ }
+ if(bar)bar.hidden=false;if(addBtn)addBtn.hidden=false;
+ const codes=live("flightcodes").sort((a,b)=>(a.created||a.u||0)-(b.created||b.u||0));
+ const imgs=live("flights").sort((a,b)=>(a.created||a.u||0)-(b.created||b.u||0));
+ if(!codes.length&&!imgs.length){
+  box.innerHTML=`<div class="vjw-lock"><span>尚未上傳機票 QR 碼。可點右上角存樂桃訂位代號（PNR），或點下方上傳報到／登機證 QR 截圖，到機場免網路也能純白底全螢幕掃描！</span></div>`;
+  return;
+ }
+ let html="";
+ if(codes.length){
+  html+=`<div class="esim-list">`+codes.map(c=>`<div class="esim-item" style="border-left-color:var(--coral)">
+   <div class="esim-top"><div class="esim-name">${esc(c.name)}</div><button type="button" class="stop-edit-btn" data-fce="${c.id}">✏️ 編輯</button></div>
+   <div class="esim-code-row"><div class="esim-code">${esc(c.code)}</div><button type="button" class="btn ghost sm" data-fc="${c.id}">📋 複製</button></div>
+   ${c.note?`<div class="esim-note">${esc(c.note)}</div>`:""}
+  </div>`).join("")+`</div>`;
+ }
+ if(imgs.length){
+  html+=`<div class="pass-subhead">✈️ 已上傳的機票／登機證 QR 碼（點圖片可純白底全螢幕掃描）</div><div class="vjw-grid">`+imgs.map(v=>`<div class="vjw-card"><div class="vjw-name">${esc(v.name||"機票 QR")}</div>${imgTag({id:v.imgId})}<div class="vjw-acts"><button type="button" class="btn ghost sm" data-fl-re="${v.id}">改名</button><button type="button" class="btn danger sm" data-fl-del="${v.id}">刪除</button></div></div>`).join("")+`</div>`+(imgs.length>1?`<div class="drag-hint">💡 手機長按約 0.3 秒即可拖曳排序（電腦直接拖曳）</div>`:"");
+ }
+ box.innerHTML=html;hydrate(box,true);
+ enableDragSort(box.querySelector(".vjw-grid"),".vjw-card",(f,t)=>reorderByIdx("flights",imgs,f,t,renderFlightQr));
+ box.querySelectorAll("[data-fce]").forEach(b=>b.addEventListener("click",()=>openEsim(st.flightcodes[b.dataset.fce],"flightcodes")));
+ box.querySelectorAll("[data-fc]").forEach(b=>b.addEventListener("click",async()=>{const it=st.flightcodes[b.dataset.fc];if(!it)return;try{await navigator.clipboard.writeText(it.code);b.textContent="已複製 ✓";setTimeout(()=>b.textContent="📋 複製",1500)}catch(err){prompt("長按複製代碼：",it.code)}}));
+ box.querySelectorAll("[data-fl-re]").forEach(b=>b.addEventListener("click",()=>{const it=st.flights[b.dataset.flRe];const n=prompt("輸入機票 QR 名稱（例如：去程 MM922、回程 MM925）",it.name||"");if(n&&n.trim()){commit("flights",{...it,name:n.trim().slice(0,40)});renderFlightQr()}}));
+ box.querySelectorAll("[data-fl-del]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除此張機票 QR 碼？")){const it=st.flights[b.dataset.flDel];if(it&&it.imgId){idb.del(it.imgId).catch(()=>{});if(auth)fbFetch(`tripimg/${FB_CODE}/${it.imgId}`,{method:"DELETE"}).catch(()=>{})}remove("flights",b.dataset.flDel);renderFlightQr()}}));
+}
+if($("#addFlightCode"))$("#addFlightCode").addEventListener("click",()=>openEsim(null,"flightcodes"));
+if($("#flightFile"))$("#flightFile").addEventListener("change",async e=>{
+ const fs=[...e.target.files].slice(0,6);e.target.value="";if(!fs.length||!auth)return;
+ $("#flightMsg").textContent="上傳與同步中…";let bad=0;const existing=live("flights").length;
+ for(let i=0;i<fs.length;i++){
+  try{const data=await compress(fs[i],0.94,1600);const imgId="flt_"+uid();await putImg(imgId,data);
+   commit("flights",{id:uid(),name:`機票 QR ${existing+i+1}`,imgId,created:Date.now()+i})}
+  catch(err){bad=1}}
+ $("#flightMsg").textContent=bad?"部分圖片讀不到（HEIC 請改用 JPG）":"已同步至私人雲端！點 QR 碼可純白底全螢幕掃描";
+ renderFlightQr();
+});
+
+function openEsim(c,col="esim"){editCodeCol=col;editEsimId=c?c.id:null;const isFlt=col==="flightcodes";$("#esimDlgTitle").textContent=c?(isFlt?"編輯機票訂位代號":"編輯 eSIM 代碼"):(isFlt?"新增機票訂位代號":"新增 eSIM 代碼");$("#esName").placeholder=isFlt?"例：去程樂桃 MM922、回程 MM925":"例：旅伴 1 eSIM、旅伴 2 eSIM";$("#esCode").placeholder=isFlt?"例：6 碼訂位代號（PNR）":"輸入啟用碼或確認編號";$("#esNote").placeholder=isFlt?"例：座位號、托運行李公斤數":"例：4 日吃到飽、落地再開漫遊";$("#esimMsg").textContent="";$("#esimDel").hidden=!c;$("#esName").value=c?c.name:"";$("#esCode").value=c?c.code:"";$("#esNote").value=c?c.note||"":"";$("#esimDlg").showModal()}
+if($("#addEsim"))$("#addEsim").addEventListener("click",()=>openEsim(null,"esim"));
 if($("#esimCancel"))$("#esimCancel").addEventListener("click",()=>$("#esimDlg").close());
-if($("#esimDel"))$("#esimDel").addEventListener("click",()=>{if(editEsimId&&confirm("確定刪除此筆代碼？")){remove("esim",editEsimId);$("#esimDlg").close();renderEsim()}});
-if($("#esimForm"))$("#esimForm").addEventListener("submit",e=>{e.preventDefault();const name=$("#esName").value.trim(),code=$("#esCode").value.trim();if(!name||!code){$("#esimMsg").textContent="請填寫名稱與代碼";return}const prev=editEsimId&&st.esim[editEsimId];commit("esim",{id:editEsimId||uid(),name,code,note:$("#esNote").value.trim(),created:(prev&&prev.created)||Date.now()});$("#esimDlg").close();renderEsim()});
+if($("#esimDel"))$("#esimDel").addEventListener("click",()=>{if(editEsimId&&confirm("確定刪除此筆代碼？")){remove(editCodeCol,editEsimId);$("#esimDlg").close();if(editCodeCol==="flightcodes")renderFlightQr();else renderEsim()}});
+if($("#esimForm"))$("#esimForm").addEventListener("submit",e=>{e.preventDefault();const name=$("#esName").value.trim(),code=$("#esCode").value.trim();if(!name||!code){$("#esimMsg").textContent="請填寫名稱與代碼";return}const prev=editEsimId&&st[editCodeCol][editEsimId];commit(editCodeCol,{id:editEsimId||uid(),name,code,note:$("#esNote").value.trim(),created:(prev&&prev.created)||Date.now()});$("#esimDlg").close();if(editCodeCol==="flightcodes")renderFlightQr();else renderEsim()});
 if($("#esimImgFile"))$("#esimImgFile").addEventListener("change",async e=>{
  const fs=[...e.target.files].slice(0,6);e.target.value="";if(!fs.length||!auth)return;
  $("#esimImgMsg").textContent="上傳與同步中…";let bad=0;const existing=live("esimimg").length;
@@ -868,11 +914,11 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=27","./app.js?v=27","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=28","./app.js?v=28","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
-  ["vjw","esimimg","shop"].forEach(c=>live(c).forEach(x=>{if(x.imgId)cloudImgs.push({id:x.imgId})}));
+  ["vjw","flights","esimimg","shop"].forEach(c=>live(c).forEach(x=>{if(x.imgId)cloudImgs.push({id:x.imgId})}));
   live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.id&&!im.url)cloudImgs.push(im)}));
  }
  const list=[...urls],total=list.length+cloudImgs.length;let done=0,ok=0;
@@ -906,7 +952,7 @@ if($("#offlineClearBtn"))$("#offlineClearBtn").addEventListener("click",async()=
  showToast("🗑️ 已清除離線快取，釋放空間完成");
 });
 
-function renderAll(){renderPeople();renderVjw();renderEsim();renderHotel();if(!document.querySelector("dialog[open]"))renderDays();renderExp();renderPack();renderShop()}
+function renderAll(){renderPeople();renderVjw();renderFlightQr();renderEsim();renderHotel();if(!document.querySelector("dialog[open]"))renderDays();renderExp();renderPack();renderShop()}
 renderAuthUI();renderAll();setSync(!!auth);if(auth){pull();startPoll()}
 if(getLiveState().di>=0)jumpToNow(false);
 setInterval(()=>{if(!document.querySelector("dialog[open]")&&$("#p2").classList.contains("active"))renderDays()},60000);
@@ -950,7 +996,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=27").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=28").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
