@@ -9,7 +9,7 @@ const KEY="okinawa2026_v2";
 /* ===== 資料 ===== */
 const seedLink=id=>SEED_LINKS[id]?[{url:SEED_LINKS[id][0],title:SEED_LINKS[id][1],desc:"",img:"",site:"transit.yahoo.co.jp"}]:[];
 function seedItin(s,u){DAYS.forEach(d=>{s.dayinfo[d.id]={id:d.id,theme:d.theme,stay:d.stay,u};
- d.stops.forEach((x,i)=>{const id=`s_${d.id}_${i}`;s.itin[id]={id,day:d.id,t:x.t,title:x.title,mode:x.mode,dur:x.dur||"",detail:x.detail||"",note:x.note||"",move:!!x.move,links:seedLink(id),imgs:[],u}})})}
+ d.stops.forEach((x,i)=>{const id=x.id||`s_${d.id}_${i}`;const links=x.links?JSON.parse(JSON.stringify(x.links)):seedLink(id);s.itin[id]={id,day:d.id,t:x.t,title:x.title,mode:x.mode,dur:x.dur||"",detail:x.detail||"",note:x.note||"",move:!!x.move,backup:!!x.backup,links,imgs:[],u}})})}
 function seed(){const s={people:["旅伴 1","旅伴 2"],rate:"",info:{ci:"",co:"",note:"",u:0},exp:{},pack:{},itin:{},dayinfo:{},migr1:1};
  [["護照","證件文件"],["機票／登機資訊（MM922、MM925）","證件文件"],["訂房確認","證件文件"],["日圓現金（部瀨名只收現金）","證件文件"],["信用卡（感應式）","證件文件"],["手機＋充電線","電子產品"],["行動電源（隨身，不可託運）","電子產品"],["網卡／eSIM","電子產品"],["薄外套","衣物"],["好走的鞋","衣物"],["盥洗用品","盥洗保養"],["常備藥","藥品"]]
  .forEach(([n,c],i)=>{s.pack["p"+i]={id:"p"+i,name:n,cat:c,done:false,u:0}});seedItin(s,0);return s}
