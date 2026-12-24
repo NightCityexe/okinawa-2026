@@ -96,6 +96,16 @@ function linkCard(L){const u=safeUrl(L.url);if(!u)return"";const ic=isMap(u)?"�
  const bg=L.img&&safeUrl(L.img)?`style="background-image:url('${esc(L.img)}')"`:"";
  return `<a class="lcard" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><div class="lim" ${bg}>${bg?"":ic}</div><div class="lbody"><div class="lt">${esc(L.title||host(u))}</div>${L.desc?`<div class="ld">${esc(L.desc)}</div>`:""}<div class="ls"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host(u))}&sz=32" alt="" onerror="this.remove()">${esc(L.site||host(u))}</div></div></a>`}
 
+/* ===== 淺色／深色模式切換（預設淺色） ===== */
+function applyTheme(t){
+ const dark=t==="dark";
+ document.documentElement.dataset.theme=dark?"dark":"";
+ try{localStorage.setItem(KEY+"_theme",dark?"dark":"light")}catch(e){}
+ const btn=$("#themeToggle");if(btn){btn.textContent=dark?"☀️":"🌙";btn.title=dark?"切換成淺色模式":"切換成深色模式"}
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=dark?"#0b1520":"#0b6e99"}
+applyTheme(localStorage.getItem(KEY+"_theme")==="dark"?"dark":"light");
+if($("#themeToggle"))$("#themeToggle").addEventListener("click",()=>applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
+
 /* ===== 分頁 ===== */
 const goPage=id=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));
  document.querySelectorAll("section.page").forEach(p=>p.classList.toggle("active",p.id===id));window.scrollTo({top:0})};
@@ -219,16 +229,35 @@ $("#dayCancel").addEventListener("click",()=>$("#dayDlg").close());
 $("#dayForm").addEventListener("submit",e=>{e.preventDefault();commit("dayinfo",{id:DAYS[cur].id,theme:$("#dTheme").value.trim(),stay:$("#dStay").value.trim()||"—"});$("#dayDlg").close();renderDays()});
 
 /* ===== 旅伴 ===== */
-function renderPeople(){$("#n1").value=st.people[0]||"";$("#n2").value=st.people[1]||"";const v=$("#ePayer").value;$("#ePayer").innerHTML=st.people.map(p=>`<option>${esc(p)}</option>`).join("")+"<option>共同</option>";if(v)$("#ePayer").value=v}
-$("#peopleForm").addEventListener("submit",e=>{e.preventDefault();st.people=[$("#n1").value.trim()||"旅伴 1",$("#n2").value.trim()||"旅伴 2"];save();put("people",st.people);renderAll()});
+function renderPeople(){
+ $("#n1").value=st.people[0]||"";$("#n2").value=st.people[1]||"";
+ const sel=$("#ePayer"),v=sel.value;
+ sel.innerHTML=st.people.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join("")+'<option value="共同">共同</option><option value="__custom">自行輸入…</option>';
+ if(v&&[...sel.options].some(o=>o.value===v))sel.value=v;
+ $("#ePayerCustomWrap").hidden=sel.value!=="__custom"}
+function updatePeople(a,b){
+ const old=[st.people[0],st.people[1]],next=[a.trim()||"旅伴 1",b.trim()||"旅伴 2"];
+ if(next[0]===next[1]){alert("兩位旅伴名稱不能完全相同");return false}
+ st.people=next;
+ live("exp").forEach(x=>{
+  if(old[0]!==next[0]&&x.payer===old[0])commit("exp",{...x,payer:next[0]});
+  else if(old[1]!==next[1]&&x.payer===old[1])commit("exp",{...x,payer:next[1]});
+ });
+ save();put("people",st.people);renderAll();return true}
+$("#peopleForm").addEventListener("submit",e=>{e.preventDefault();updatePeople($("#n1").value,$("#n2").value)});
+if($("#editPeopleBtn"))$("#editPeopleBtn").addEventListener("click",()=>{$("#pn1").value=st.people[0]||"";$("#pn2").value=st.people[1]||"";$("#peopleDlg").showModal()});
+if($("#peopleCancel"))$("#peopleCancel").addEventListener("click",()=>$("#peopleDlg").close());
+if($("#peopleDlgForm"))$("#peopleDlgForm").addEventListener("submit",e=>{e.preventDefault();if(updatePeople($("#pn1").value,$("#pn2").value))$("#peopleDlg").close()});
 
 /* ===== 記帳 ===== */
 $("#eCat").addEventListener("change",()=>{$("#eCatCustomWrap").hidden=$("#eCat").value!=="__custom"});
+$("#ePayer").addEventListener("change",()=>{$("#ePayerCustomWrap").hidden=$("#ePayer").value!=="__custom"});
 let editExp=null;
 $("#expForm").addEventListener("submit",e=>{e.preventDefault();const amt=parseFloat($("#eAmt").value),item=$("#eItem").value.trim();let cat=$("#eCat").value;if(cat==="__custom")cat=$("#eCatCustom").value.trim();
- if(!item){$("#expMsg").textContent="請輸入項目";return}if(!isFinite(amt)||amt<0||amt>1e9){$("#expMsg").textContent="請輸入 0 以上的有效金額";return}if(!cat){$("#expMsg").textContent="請輸入自訂分類";return}
- commit("exp",{id:editExp||uid(),date:$("#eDate").value,item,cat,amt,cur:$("#eCur").value,payer:$("#ePayer").value});
- editExp=null;$("#eSubmit").textContent="新增";$("#expMsg").textContent="";$("#eItem").value="";$("#eAmt").value="";renderExp()});
+ let payer=$("#ePayer").value;if(payer==="__custom")payer=$("#ePayerCustom").value.trim();
+ if(!item){$("#expMsg").textContent="請輸入項目";return}if(!isFinite(amt)||amt<0||amt>1e9){$("#expMsg").textContent="請輸入 0 以上的有效金額";return}if(!cat){$("#expMsg").textContent="請輸入自訂分類";return}if(!payer){$("#expMsg").textContent="請輸入自訂付款人";return}
+ commit("exp",{id:editExp||uid(),date:$("#eDate").value,item,cat,amt,cur:$("#eCur").value,payer});
+ editExp=null;$("#eSubmit").textContent="新增";$("#expMsg").textContent="";$("#eItem").value="";$("#eAmt").value="";if($("#ePayer").value==="__custom")$("#ePayerCustom").value="";renderExp()});
 $("#rate").addEventListener("input",()=>{st.rate=$("#rate").value;save();put("rate",st.rate);renderExp()});
 const fmt=(n,c)=>(c==="JPY"?"¥":"NT$")+Math.round(n).toLocaleString();
 function renderExp(){const list=live("exp").sort((a,b)=>a.date>b.date?1:a.date<b.date?-1:a.u-b.u);const rate=parseFloat(st.rate),ok=isFinite(rate)&&rate>0;
@@ -237,15 +266,17 @@ function renderExp(){const list=live("exp").sort((a,b)=>a.date>b.date?1:a.date<b
  $("#sumBox").innerHTML=`<div class="box">日圓合計<b>${fmt(tot.JPY,"JPY")}</b></div><div class="box">台幣合計<b>${fmt(tot.TWD,"TWD")}</b></div><div class="box hi">總計（折台幣）<b>${ok?fmt(tot.TWD+tot.JPY*rate,"TWD"):"請填匯率"}</b></div><div class="box">筆數<b>${list.length} 筆</b></div>`;
  const cats={};list.forEach(x=>{cats[x.cat]=cats[x.cat]||{JPY:0,TWD:0};cats[x.cat][x.cur]+=x.amt});
  $("#catTable").innerHTML="<tr><th>分類</th><th class='num'>JPY</th><th class='num'>TWD</th></tr>"+(Object.keys(cats).length?Object.entries(cats).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${fmt(v.JPY,"JPY")}</td><td class="num">${fmt(v.TWD,"TWD")}</td></tr>`).join(""):"<tr><td colspan='3' class='muted'>尚無資料</td></tr>");
- const ppl=st.people,paid={};ppl.forEach(p=>paid[p]=0);let shared=0;
+ const ppl=st.people,paid={};ppl.forEach(p=>paid[p]=0);let shared=0,others={};
  if(tot.JPY>0&&!ok)$("#payerTable").innerHTML="<tr><td class='muted'>有日圓花費，請先填匯率。</td></tr>";
- else{list.forEach(x=>{const v=x.cur==="TWD"?x.amt:x.amt*rate;if(paid[x.payer]!=null)paid[x.payer]+=v;else shared+=v});const each=Object.values(paid).reduce((a,b)=>a+b,0)/ppl.length;
-  $("#payerTable").innerHTML="<tr><th>付款人</th><th class='num'>已付</th><th class='num'>應付</th><th class='num'>差額</th></tr>"+ppl.map(p=>{const d=paid[p]-each;return `<tr><td>${esc(p)}</td><td class="num">${fmt(paid[p],"TWD")}</td><td class="num">${fmt(each,"TWD")}</td><td class="num">${d>=0?"應收":"應付"} ${fmt(Math.abs(d),"TWD")}</td></tr>`}).join("")+(shared?`<tr><td colspan="4" class="muted">「共同」付款 ${fmt(shared,"TWD")} 不列入分攤</td></tr>`:"")}
+ else{list.forEach(x=>{const v=x.cur==="TWD"?x.amt:x.amt*rate;if(paid[x.payer]!=null)paid[x.payer]+=v;else if(x.payer==="共同")shared+=v;else others[x.payer]=(others[x.payer]||0)+v});const each=Object.values(paid).reduce((a,b)=>a+b,0)/ppl.length;
+  const otherRows=Object.entries(others).map(([k,v])=>`<tr><td colspan="4" class="muted">自訂付款人「${esc(k)}」已付 ${fmt(v,"TWD")}（不列入兩人平分）</td></tr>`).join("");
+  $("#payerTable").innerHTML="<tr><th>付款人</th><th class='num'>已付</th><th class='num'>應付</th><th class='num'>差額</th></tr>"+ppl.map(p=>{const d=paid[p]-each;return `<tr><td>${esc(p)}</td><td class="num">${fmt(paid[p],"TWD")}</td><td class="num">${fmt(each,"TWD")}</td><td class="num">${d>=0?"應收":"應付"} ${fmt(Math.abs(d),"TWD")}</td></tr>`}).join("")+(shared?`<tr><td colspan="4" class="muted">「共同」付款 ${fmt(shared,"TWD")} 不列入分攤</td></tr>`:"")+otherRows}
  $("#expTable").innerHTML="<tr><th>日期</th><th>項目</th><th>分類</th><th class='num'>金額</th><th>付款</th><th></th></tr>"+(list.length?list.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.item)}</td><td>${esc(x.cat)}</td><td class="num">${fmt(x.amt,x.cur)}</td><td>${esc(x.payer)}</td><td style="white-space:nowrap"><button type="button" class="btn ghost sm" data-ed="${x.id}">編輯</button> <button type="button" class="btn danger sm" data-del="${x.id}">刪除</button></td></tr>`).join(""):"<tr><td colspan='6' class='muted'>尚無花費</td></tr>");
  $("#expTable").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{if(confirm("確定刪除？")){remove("exp",b.dataset.del);renderExp()}}));
  $("#expTable").querySelectorAll("[data-ed]").forEach(b=>b.addEventListener("click",()=>{const x=st.exp[b.dataset.ed];editExp=x.id;$("#eDate").value=x.date;$("#eItem").value=x.item;
   const has=[...$("#eCat").options].some(o=>o.value===x.cat);$("#eCat").value=has?x.cat:"__custom";$("#eCatCustomWrap").hidden=has;if(!has)$("#eCatCustom").value=x.cat;
-  $("#eAmt").value=x.amt;$("#eCur").value=x.cur;$("#ePayer").value=x.payer;$("#eSubmit").textContent="儲存修改";$("#expForm").scrollIntoView({behavior:"smooth"})}))}
+  const hasP=[...$("#ePayer").options].some(o=>o.value===x.payer&&o.value!=="__custom");$("#ePayer").value=hasP?x.payer:"__custom";$("#ePayerCustomWrap").hidden=hasP;if(!hasP)$("#ePayerCustom").value=x.payer;
+  $("#eAmt").value=x.amt;$("#eCur").value=x.cur;$("#eSubmit").textContent="儲存修改";$("#expForm").scrollIntoView({behavior:"smooth"})}))}
 
 /* ===== 行李 ===== */
 $("#packForm").addEventListener("submit",e=>{e.preventDefault();const n=$("#pName").value.trim();if(!n)return;commit("pack",{id:uid(),name:n,cat:$("#pCat").value,done:false});$("#pName").value="";renderPack()});

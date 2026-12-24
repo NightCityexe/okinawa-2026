@@ -109,6 +109,7 @@ header.hero p{
   color:rgba(255,255,255,.86);
   font-weight:500;
 }
+.hero-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .hero-pill{
   flex:0 0 auto;
   display:inline-flex;
@@ -126,6 +127,7 @@ header.hero p{
   cursor:pointer;
   transition:transform .15s ease,background .15s ease;
 }
+.hero-pill.icon-pill{padding:6px 9px;font-size:.86rem;line-height:1}
 .hero-pill:active{transform:scale(.96)}
 .hero-pill .dot{
   width:8px;height:8px;border-radius:50%;
@@ -896,49 +898,48 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
   .sum{grid-template-columns:repeat(4,1fr)}
 }
 
-/* ===== Dark Mode ===== */
-@media (prefers-color-scheme:dark){
-  :root{
-    --sea:#38bdf8;
-    --sea-d:#7dd3fc;
-    --sea-l:rgba(56,189,248,.14);
-    --bg:#0b1520;
-    --surface:#132232;
-    --surface-2:#192c40;
-    --sand:#2c2414;
-    --coral:#fb8367;
-    --coral-soft:rgba(251,131,103,.16);
-    --ink:#edf4fa;
-    --ink-2:#c1d3e3;
-    --muted:#8aa2b8;
-    --line:rgba(148,195,228,.13);
-    --line-s:rgba(148,195,228,.22);
-    --ok:#34d399;
-    --ok-bg:rgba(16,185,129,.16);
-    --warn-bg:rgba(245,158,11,.16);
-    --warn-ink:#fcd34d;
-    --danger:#fca5a5;
-    --danger-bg:rgba(239,68,68,.18);
-    --shadow:0 10px 28px -8px rgba(0,0,0,.45);
-    --shadow-sm:0 4px 12px -4px rgba(0,0,0,.35);
-  }
-  nav.tabs{background:rgba(15,28,42,.90)}
-  .card.stay{background:linear-gradient(160deg,#132232 0%,#153147 100%);border-color:rgba(56,189,248,.22)}
-  .stop.stay{background:linear-gradient(135deg,#153147,#132232)}
-  .stop .note,.bstop .note{color:#f3d59b}
-  .backup-box{background:linear-gradient(160deg,#1c1830 0%,#132232 100%);border-color:rgba(167,139,250,.35)}
-  .backup-box summary{color:#c4b5fd}
-  .backup-box summary .b-cnt,.bstop .mode{background:rgba(167,139,250,.18);color:#c4b5fd}
-  .bstop{border-color:rgba(167,139,250,.32)}
-  .bstop .time{color:#c4b5fd}
-  .days button.active{background:linear-gradient(145deg,#0ea5e9,#0284c7);border-color:#38bdf8;color:#fff}
-  .btn{background:linear-gradient(145deg,#0ea5e9,#0284c7);color:#fff}
-  .sum .box.hi{background:linear-gradient(145deg,rgba(56,189,248,.16),rgba(20,184,166,.12))}
-  @media (max-width:680px){
-    nav.tabs button.active{background:rgba(56,189,248,.18);color:#7dd3fc}
-  }
+/* ===== Dark Mode (手動切換，預設為好閱讀的淺色模式) ===== */
+html[data-theme="dark"]{
+  --sea:#38bdf8;
+  --sea-d:#7dd3fc;
+  --sea-l:rgba(56,189,248,.14);
+  --bg:#0b1520;
+  --surface:#132232;
+  --surface-2:#192c40;
+  --sand:#2c2414;
+  --coral:#fb8367;
+  --coral-soft:rgba(251,131,103,.16);
+  --ink:#edf4fa;
+  --ink-2:#c1d3e3;
+  --muted:#8aa2b8;
+  --line:rgba(148,195,228,.13);
+  --line-s:rgba(148,195,228,.22);
+  --ok:#34d399;
+  --ok-bg:rgba(16,185,129,.16);
+  --warn-bg:rgba(245,158,11,.16);
+  --warn-ink:#fcd34d;
+  --danger:#fca5a5;
+  --danger-bg:rgba(239,68,68,.18);
+  --shadow:0 10px 28px -8px rgba(0,0,0,.45);
+  --shadow-sm:0 4px 12px -4px rgba(0,0,0,.35);
+}
+html[data-theme="dark"] nav.tabs{background:rgba(15,28,42,.90)}
+html[data-theme="dark"] .card.stay{background:linear-gradient(160deg,#132232 0%,#153147 100%);border-color:rgba(56,189,248,.22)}
+html[data-theme="dark"] .stop.stay{background:linear-gradient(135deg,#153147,#132232)}
+html[data-theme="dark"] .stop .note,html[data-theme="dark"] .bstop .note{color:#f3d59b}
+html[data-theme="dark"] .backup-box{background:linear-gradient(160deg,#1c1830 0%,#132232 100%);border-color:rgba(167,139,250,.35)}
+html[data-theme="dark"] .backup-box summary{color:#c4b5fd}
+html[data-theme="dark"] .backup-box summary .b-cnt,html[data-theme="dark"] .bstop .mode{background:rgba(167,139,250,.18);color:#c4b5fd}
+html[data-theme="dark"] .bstop{border-color:rgba(167,139,250,.32)}
+html[data-theme="dark"] .bstop .time{color:#c4b5fd}
+html[data-theme="dark"] .days button.active{background:linear-gradient(145deg,#0ea5e9,#0284c7);border-color:#38bdf8;color:#fff}
+html[data-theme="dark"] .btn{background:linear-gradient(145deg,#0ea5e9,#0284c7);color:#fff}
+html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,189,248,.16),rgba(20,184,166,.12))}
+@media (max-width:680px){
+  html[data-theme="dark"] nav.tabs button.active{background:rgba(56,189,248,.18);color:#7dd3fc}
 }
 </style>
+<script>try{if(localStorage.getItem("okinawa2026_v2_theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 </head>
 <body>
 <header class="hero">
@@ -948,9 +949,12 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
       <h1>沖繩四天三夜旅遊手冊</h1>
       <p>2026/12/26（六）– 12/29（二）｜那霸｜2 人不自駕</p>
     </div>
-    <button type="button" class="hero-pill" id="syncChip" title="前往共編設定">
-      <span class="dot"></span><span id="syncChipText">本機</span>
-    </button>
+    <div class="hero-tools">
+      <button type="button" class="hero-pill icon-pill" id="themeToggle" aria-label="切換淺色／深色模式" title="切換淺色／深色模式">🌙</button>
+      <button type="button" class="hero-pill" id="syncChip" title="前往共編設定">
+        <span class="dot"></span><span id="syncChipText">本機</span>
+      </button>
+    </div>
   </div>
   <svg class="hero-wave" viewBox="0 0 1440 54" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0,26 C240,54 480,0 720,26 C960,52 1200,4 1440,26 L1440,54 L0,54 Z"/>
@@ -1116,7 +1120,10 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 
 <section class="page" id="p3">
   <div class="card">
-    <h2><span class="sec-ico">💸</span>新增花費</h2>
+    <div class="card-head">
+      <h2><span class="sec-ico">💸</span>新增花費</h2>
+      <button class="btn ghost sm" type="button" id="editPeopleBtn">✏️ 編輯付款人</button>
+    </div>
     <form class="row" id="expForm">
       <div><label for="eDate">日期</label><select id="eDate"><option>12/26</option><option>12/27</option><option>12/28</option><option>12/29</option><option>行前</option></select></div>
       <div><label for="eItem">項目</label><input id="eItem" required maxlength="60" placeholder="例：美麗海門票"></div>
@@ -1125,6 +1132,7 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
       <div><label for="eAmt">金額</label><input id="eAmt" type="number" min="0" step="any" required inputmode="decimal" placeholder="0"></div>
       <div><label for="eCur">幣別</label><select id="eCur"><option>JPY</option><option>TWD</option></select></div>
       <div><label for="ePayer">誰付款</label><select id="ePayer"></select></div>
+      <div id="ePayerCustomWrap" hidden><label for="ePayerCustom">自訂付款人</label><input id="ePayerCustom" maxlength="20" placeholder="輸入付款人名稱"></div>
       <div><button class="btn" type="submit" id="eSubmit" style="width:100%">新增</button></div>
     </form>
     <div class="msg" id="expMsg" aria-live="polite"></div>
@@ -1270,6 +1278,12 @@ dialog h2{margin:0;color:var(--ink);font-size:1.1rem;font-weight:800}
 </div>
 <div><label for="hNote">訂房備註</label><input id="hNote" maxlength="200" placeholder="例：訂單編號、房型（僅存私人雲端）"></div>
 <div class="toolbar" style="margin:4px 0 0"><button class="btn" type="submit" style="flex:1">儲存</button><button class="btn ghost" type="button" id="hotelCancel">取消</button></div></form></dialog>
+
+<dialog id="peopleDlg"><form method="dialog" id="peopleDlgForm"><h2>編輯付款人名稱</h2>
+<p class="muted" style="margin:0">修改後會同步更新已記帳明細中的對應名稱與兩人分攤。</p>
+<div><label for="pn1">旅伴 1 名稱</label><input id="pn1" maxlength="20" required></div>
+<div><label for="pn2">旅伴 2 名稱</label><input id="pn2" maxlength="20" required></div>
+<div class="toolbar" style="margin:4px 0 0"><button class="btn" type="submit" style="flex:1">儲存</button><button class="btn ghost" type="button" id="peopleCancel">取消</button></div></form></dialog>
 
 <dialog id="imgView" aria-label="圖片預覽"><button class="btn sm cl" type="button" id="imgViewClose">關閉 ✕</button><img id="imgViewImg" alt="行程圖片"></dialog>
 <footer>資料來源：沖繩四天三夜行程_v4.xlsx（Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
