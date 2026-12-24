@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=24;
-const OFFLINE_CACHE="okinawa-guide-v24";
+const APP_VER=25;
+const OFFLINE_CACHE="okinawa-guide-v25";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -495,14 +495,22 @@ function renderDays(){const d=DAYS[cur];const info=st.dayinfo[d.id]&&!st.dayinfo
   if($("#wxRainBtn"))$("#wxRainBtn").addEventListener("click",()=>{const bx=$("#backupBox");if(bx){bx.open=true;backupOpen[d.id]=true;bx.scrollIntoView({behavior:"smooth",block:"start"})}});
  });
  const tl=$("#timeline");
+ const stayText=info.stay||"";
+ const isHotelStay=stayText&&!/回台|—/.test(stayText);
+ const stayMapUrl=isHotelStay?(/里士滿|久茂地/.test(stayText)?"https://www.google.com/maps/search/?api=1&query=%E6%B2%96%E7%B8%84%E7%9C%8C%E9%82%A3%E8%A6%87%E5%B8%82%E4%B9%85%E8%8C%82%E5%9C%B02-23-12":`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stayText)}`):"";
+ const stayCard=`<div class="stop stay"><div class="stay-row"><div class="title" style="margin:0">🏨 今晚住宿：${esc(stayText)}</div>${stayMapUrl?`<div class="stop-acts"><a href="${esc(stayMapUrl)}" target="_blank" rel="noopener noreferrer" class="stop-edit-btn" style="text-decoration:none">📍 地圖導航</a><button type="button" class="stop-edit-btn" id="stayBigBtn" title="放大出示給司機看">🗣️ 給司機看</button></div>`:""}</div></div>`;
  tl.innerHTML=(stops.length?stops.map(s=>{
   const isN=s.id===nowId,isNx=s.id===nextId;
   const liveTag=isN?`<span class="live-badge now">🟢 進行中${nowRem>0?` · 剩 ${fmtDiff(nowRem)}`:""}</span>`:(isNx?`<span class="live-badge next">⏳ 還有 ${fmtDiff(nextDiff)}</span>`:"");
   return `<div class="stop ${s.move?"move":""} ${isN?"is-now":""} ${isNx?"is-next":""}" data-stop-id="${s.id}"><div class="stop-top"><div class="stop-top-l"><span class="time">${esc(s.t)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}${liveTag}</div><div class="stop-acts"><button type="button" class="stop-edit-btn" data-sbc="${s.id}" title="放大出示給司機或店員看">🗣️</button><button type="button" class="stop-edit-btn" data-se="${s.id}" aria-label="編輯此站">✏️ 編輯</button></div></div><div class="title">${esc(s.title)}</div><div class="badges"><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span></div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}</div>`;
- }).join(""):`<div class="stop muted">這天還沒有主行程。</div>`)+`<div class="stop stay"><div class="title" style="margin:0">🏨 今晚住宿：${esc(info.stay)}</div></div>`;
+ }).join(""):`<div class="stop muted">這天還沒有主行程。</div>`)+stayCard;
  hydrate(tl);
  tl.querySelectorAll("[data-se]").forEach(b=>b.addEventListener("click",()=>openStop(st.itin[b.dataset.se])));
  tl.querySelectorAll("[data-sbc]").forEach(b=>b.addEventListener("click",()=>{const s=st.itin[b.dataset.sbc];if(s)openBigCard("🗣️ 出示給司機／店員",s.title,s.detail||"",s.note||"")}));
+ if($("#stayBigBtn"))$("#stayBigBtn").addEventListener("click",()=>{
+  if(/里士滿|久茂地/.test(stayText))openBigCard("🚕 請載我到這間飯店（出示給司機看）","リッチモンドホテル那覇久茂地","〒900-0015 沖縄県那覇市久茂地2-23-12","里士滿酒店那霸久茂地｜ゆいレール 美栄橋站 步行 2–3 分");
+  else openBigCard("🚕 請載我到這間飯店（出示給司機看）",stayText,"","");
+ });
  const bw=$("#backupWrap");
  if(bw){
   if(!backups.length){bw.innerHTML=""}
@@ -857,7 +865,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=24","./app.js?v=24","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=25","./app.js?v=25","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -902,34 +910,49 @@ setInterval(()=>{if(!document.querySelector("dialog[open]")&&$("#p2").classList.
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!document.querySelector("dialog[open]"))renderDays()});
 window.addEventListener("offline",()=>setSync(false,"📴 目前離線中，變更會暫存本機"));
 window.addEventListener("online",()=>{if(auth){setSync(false,"",true);pushAll().then(ok=>{renderAll();if(ok)showToast("☁️ 網路已恢復，已自動同步資料")})}});
-async function showUpdateBanner(){
+const SEEN_KEY=KEY+"_seenVer";
+let updateNeedsReload=false;
+async function checkVersionUpdates(forceReloadBanner=false){
  const bar=$("#updateBar");if(!bar)return;
+ let seen=Number(localStorage.getItem(SEEN_KEY)||0);
+ if(!seen){seen=localStorage.getItem(KEY)?APP_VER-1:APP_VER;try{localStorage.setItem(SEEN_KEY,String(seen))}catch(e){}}
  try{
   const r=await fetch("./version.json?t="+Date.now(),{cache:"no-cache"});
-  if(r.ok){
-   const j=await r.json();
-   const missed=Array.isArray(j.log)?j.log.filter(x=>Number(x.v)>APP_VER):[];
-   const countTxt=missed.length>1?`（累積 ${missed.length} 個版本）`:"";
-   if($("#updateTitle"))$("#updateTitle").textContent=j.v?`✨ 偵測到新版本 v${j.v}${countTxt}`:"✨ 偵測到新版本";
-   if($("#updateNotes")){
-    if(missed.length)$("#updateNotes").textContent=missed.map(x=>`• v${x.v}：${x.notes}`).join("\n");
-    else if(j.notes)$("#updateNotes").textContent=`更新內容：${j.notes}`;
-   }
+  if(!r.ok)return;
+  const j=await r.json();
+  const latest=Number(j.v)||APP_VER;
+  const log=Array.isArray(j.log)?j.log:[];
+  if(forceReloadBanner||latest>APP_VER){
+   updateNeedsReload=true;
+   const missed=log.filter(x=>Number(x.v)>Math.min(seen,APP_VER));
+   const cTxt=missed.length>1?`（累積 ${missed.length} 個版本）`:"";
+   if($("#updateTitle"))$("#updateTitle").textContent=`✨ 偵測到新版本 v${latest}${cTxt}`;
+   if($("#updateNotes"))$("#updateNotes").textContent=missed.length?missed.map(x=>`• v${x.v}：${x.notes}`).join("\n"):(j.notes||"");
+   if($("#updateReloadBtn"))$("#updateReloadBtn").hidden=false;
+   bar.hidden=false;
+  }else if(APP_VER>seen){
+   updateNeedsReload=false;
+   const missed=log.filter(x=>Number(x.v)>seen&&Number(x.v)<=APP_VER);
+   const cTxt=missed.length>1?`（累積 ${missed.length} 個版本）`:"";
+   if($("#updateTitle"))$("#updateTitle").textContent=`✨ 已更新至最新版本 v${APP_VER}${cTxt}`;
+   if($("#updateNotes"))$("#updateNotes").textContent=missed.length?missed.map(x=>`• v${x.v}：${x.notes}`).join("\n"):(j.notes||"");
+   if($("#updateReloadBtn"))$("#updateReloadBtn").hidden=true;
+   bar.hidden=false;
   }
  }catch(e){}
- bar.hidden=false;
 }
-if($("#updateReloadBtn"))$("#updateReloadBtn").addEventListener("click",()=>location.reload());
-if($("#updateLaterBtn"))$("#updateLaterBtn").addEventListener("click",()=>{$("#updateBar").hidden=true});
+if($("#updateReloadBtn"))$("#updateReloadBtn").addEventListener("click",()=>{try{localStorage.setItem(SEEN_KEY,String(APP_VER))}catch(e){}location.reload()});
+if($("#updateLaterBtn"))$("#updateLaterBtn").addEventListener("click",()=>{if(!updateNeedsReload)try{localStorage.setItem(SEEN_KEY,String(APP_VER))}catch(e){}$("#updateBar").hidden=true});
+checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
- navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)showUpdateBanner()});
- navigator.serviceWorker.register("sw.js?v=24").then(reg=>{
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
+ navigator.serviceWorker.register("sw.js?v=25").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
-   nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)showUpdateBanner()});
+   nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
   });
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&navigator.onLine)reg.update().catch(()=>{})});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&navigator.onLine){reg.update().catch(()=>{});checkVersionUpdates(false)}});
  }).catch(()=>{});
 }
 })();
