@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=29;
-const OFFLINE_CACHE="okinawa-guide-v29";
+const APP_VER=30;
+const OFFLINE_CACHE="okinawa-guide-v30";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -59,6 +59,19 @@ if(!st)st=seed();
 COLS.forEach(k=>st[k]=st[k]||{});st.people=st.people||["旅伴 1","旅伴 2"];st.info=st.info||{ci:"",co:"",note:"",u:0};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){alert("本機儲存空間不足")}};
 if(!st.migr1){Object.keys(SEED_LINKS).forEach(id=>{const o=st.itin[id];if(o&&!o.deleted&&!o.links)o.links=seedLink(id)});st.migr1=1;save()}
+if(!st.migr2){
+ DAYS.forEach(d=>d.stops.forEach((x,i)=>{
+  const id=x.id||`s_${d.id}_${i}`,cur=st.itin[id];
+  if(cur&&!cur.deleted&&x.note){
+   if(cur.u===0)cur.note=x.note;
+   else{
+    const addLines=x.note.split("\n").filter(ln=>ln.startsWith("⚠️")||ln.startsWith("💡"));
+    addLines.forEach(ln=>{if(!(cur.note||"").includes(ln.slice(0,12)))cur.note=(cur.note?cur.note+"\n":"")+ln});
+   }
+  }
+ }));
+ st.migr2=1;save();
+}
 const live=k=>Object.values(st[k]).filter(x=>!x.deleted);
 
 /* ===== 雲端（Firebase Auth + Realtime Database REST） ===== */
@@ -914,7 +927,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=29","./app.js?v=29","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=30","./app.js?v=30","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -996,7 +1009,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=29").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=30").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
