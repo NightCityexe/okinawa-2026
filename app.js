@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=32;
-const OFFLINE_CACHE="okinawa-guide-v32";
+const APP_VER=33;
+const OFFLINE_CACHE="okinawa-guide-v33";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -565,11 +565,12 @@ function renderDays(){const d=DAYS[cur];const info=st.dayinfo[d.id]&&!st.dayinfo
  tl.innerHTML=(stops.length?stops.map(s=>{
   const isN=s.id===nowId,isNx=s.id===nextId;
   const liveTag=isN?`<span class="live-badge now">🟢 進行中${nowRem>0?` · 剩 ${fmtDiff(nowRem)}`:""}</span>`:(isNx?`<span class="live-badge next">⏳ 還有 ${fmtDiff(nextDiff)}</span>`:"");
-  return `<div class="stop ${s.move?"move":""} ${isN?"is-now":""} ${isNx?"is-next":""}" data-stop-id="${s.id}"><div class="stop-top"><div class="stop-top-l"><span class="time">${esc(s.t)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}${liveTag}</div><div class="stop-acts"><button type="button" class="stop-edit-btn" data-sbc="${s.id}" title="放大出示給司機或店員看">🗣️</button><button type="button" class="stop-edit-btn" data-se="${s.id}" aria-label="編輯此站">✏️ 編輯</button></div></div><div class="title">${esc(s.title)}</div><div class="badges"><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span></div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}</div>`;
+  return `<div class="stop ${s.move?"move":""} ${isN?"is-now":""} ${isNx?"is-next":""}" data-stop-id="${s.id}"><div class="stop-top"><div class="stop-top-l"><span class="time">${esc(s.t)}</span>${s.dur?`<span class="dur">⏱ ${esc(s.dur)}</span>`:""}${liveTag}</div><div class="stop-acts"><button type="button" class="stop-edit-btn" data-sai="${s.id}" title="針對這一站問 AI 踩雷點">🤖</button><button type="button" class="stop-edit-btn" data-sbc="${s.id}" title="放大出示給司機或店員看">🗣️</button><button type="button" class="stop-edit-btn" data-se="${s.id}" aria-label="編輯此站">✏️ 編輯</button></div></div><div class="title">${esc(s.title)}</div><div class="badges"><span class="mode">${ICON(s.mode)} ${esc(s.mode)}</span></div>${s.detail?`<div class="detail">${esc(s.detail)}</div>`:""}${s.note?`<div class="note">${esc(s.note)}</div>`:""}${(s.imgs||[]).length?`<div class="gallery">${s.imgs.map(imgTag).join("")}</div>`:""}${(s.links||[]).map(linkCard).join("")}</div>`;
  }).join(""):`<div class="stop muted">這天還沒有主行程。</div>`)+stayCard;
  hydrate(tl);
  tl.querySelectorAll("[data-se]").forEach(b=>b.addEventListener("click",()=>openStop(st.itin[b.dataset.se])));
  tl.querySelectorAll("[data-sbc]").forEach(b=>b.addEventListener("click",()=>{const s=st.itin[b.dataset.sbc];if(s)openBigCard("🗣️ 出示給司機／店員",s.title,s.detail||"",s.note||"")}));
+ tl.querySelectorAll("[data-sai]").forEach(b=>b.addEventListener("click",()=>openAiDlg(b.dataset.sai)));
  if($("#stayBigBtn"))$("#stayBigBtn").addEventListener("click",()=>{
   if(/里士滿|久茂地/.test(stayText))openBigCard("🚕 請載我到這間飯店（出示給司機看）","リッチモンドホテル那覇久茂地","〒900-0015 沖縄県那覇市久茂地2-23-12","里士滿酒店那霸久茂地｜ゆいレール 美栄橋站 步行 2–3 分");
   else openBigCard("🚕 請載我到這間飯店（出示給司機看）",stayText,"","");
@@ -887,8 +888,23 @@ $("#syncOff").addEventListener("click",()=>{auth=null;saveAuth();clearInterval(t
 $("#exportBtn").addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,2)],{type:"application/json"}));a.download="okinawa_trip_data.json";document.body.appendChild(a);a.click();a.remove()});
 $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));save();await pushAll();renderAll();alert("匯入完成")}catch(x){alert("檔案格式不正確")}e.target.value=""});
 
-/* ===== AI 行程防踩雷健檢（A 一鍵複製 ＋ B 白名單免費額度直問） ===== */
-let aiScope="day";
+/* ===== AI 行程防踩雷健檢（A 一鍵複製 ＋ B 白名單免費額度直問，支援單站／當天／全部） ===== */
+let aiScope="day",aiStopId=null;
+function renderMd(raw){
+ const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/`([^`]+)`/g,"<code>$1</code>");
+ const lines=String(raw||"").replace(/\r\n/g,"\n").split("\n");
+ let out="",inUl=false;
+ const closeUl=()=>{if(inUl){out+="</ul>";inUl=false}};
+ for(const rawLn of lines){
+  const ln=rawLn.trim();
+  if(!ln){closeUl();continue}
+  if(/^#{1,4}\s+/.test(ln)){closeUl();out+=`<h4>${inline(ln.replace(/^#{1,4}\s+/,""))}</h4>`}
+  else if(/^\d+\.\s+\*\*/.test(ln)){closeUl();out+=`<h4>${inline(ln)}</h4>`}
+  else if(/^[-*•]\s+/.test(ln)){if(!inUl){out+="<ul>";inUl=true}out+=`<li>${inline(ln.replace(/^[-*•]\s+/,""))}</li>`}
+  else{closeUl();out+=`<p>${inline(ln)}</p>`}
+ }
+ closeUl();return out;
+}
 function renderAiKeyUI(){
  const card=$("#aiKeyCard");if(!card)return;
  card.hidden=!auth;if(!auth)return;
@@ -906,27 +922,49 @@ if($("#aiKeyClear"))$("#aiKeyClear").addEventListener("click",()=>{
  if(!auth)return;
  st.aikey="";save();put("aikey","");if($("#aiKeyInput"))$("#aiKeyInput").value="";renderAiKeyUI();showToast("已清除 Gemini Key");
 });
+function fmtStopLine(s){return `${s.t} ${s.title}（${s.mode}${s.dur?"/"+s.dur:""}）${s.detail?"｜"+s.detail.replace(/\n/g," "):""}${s.note?"｜備註："+s.note.replace(/\n/g," "):""}`}
 function buildAiPrompt(scope,q){
+ if(scope==="stop"&&aiStopId&&st.itin[aiStopId]){
+  const target=st.itin[aiStopId];
+  const d=DAYS.find(x=>x.id===target.day)||DAYS[cur];
+  const stops=live("itin").filter(x=>x.day===d.id&&!x.backup).sort((a,b)=>startOf(a.t)-startOf(b.t));
+  const idx=stops.findIndex(x=>x.id===aiStopId);
+  const prev=idx>0?stops[idx-1]:null,next=idx>=0&&idx<stops.length-1?stops[idx+1]:null;
+  const ctx=(prev?`上一站：${fmtStopLine(prev)}\n`:"")+`【★ 本次重點檢查站點】${fmtStopLine(target)}\n`+(next?`下一站：${fmtStopLine(next)}`:"");
+  return `你是專業沖繩旅遊規劃師。請針對「2026 沖繩 4 天 3 夜不自駕自助（搭單軌、公車、計程車）」中 ${d.id}（${TRIP_YEAR}/${d.date} ${d.wd}）的【重點站點】進行精準健檢，用繁體中文條列最關鍵的 3–5 點注意事項（公車不可刷 Suica、轉乘時間、現金、預約、公休等），簡潔直接：\n\n${ctx}`+(q?`\n\n【我的特別問題】\n${q}`:"");
+ }
  const targetDays=scope==="all"?DAYS:[DAYS[cur]];
  const body=targetDays.map(d=>{
   const info=st.dayinfo[d.id]&&!st.dayinfo[d.id].deleted?st.dayinfo[d.id]:d;
   const stops=live("itin").filter(x=>x.day===d.id&&!x.backup).sort((a,b)=>startOf(a.t)-startOf(b.t));
-  return `【${d.id} ${TRIP_YEAR}/${d.date}(${d.wd})｜${info.theme}｜宿：${info.stay}】\n`+
-   stops.map(s=>`- ${s.t} ${s.title}（${s.mode}${s.dur?"/"+s.dur:""}）${s.detail?"｜"+s.detail.replace(/\n/g," "):""}${s.note?"｜備註："+s.note.replace(/\n/g," "):""}`).join("\n");
+  return `【${d.id} ${TRIP_YEAR}/${d.date}(${d.wd})｜${info.theme}｜宿：${info.stay}】\n`+stops.map(s=>`- ${fmtStopLine(s)}`).join("\n");
  }).join("\n\n");
  return `你是專業沖繩旅遊規劃師。請檢查以下「2026 沖繩 4 天 3 夜不自駕自助（搭單軌、公車、計程車）」最新行程，用繁體中文條列指出真正的踩雷點（公車不可刷 Suica、末班車、現金限定景點、預約、公休日、叫車等），不用客套：\n\n${body}`+(q?`\n\n【我的特別問題】\n${q}`:"");
 }
-function openAiDlg(){
+function syncAiScopeUI(){
+ const hasStop=!!(aiStopId&&st.itin[aiStopId]);
+ if($("#aiScopeStop"))$("#aiScopeStop").hidden=!hasStop;
+ if($("#aiScopeSeg"))$("#aiScopeSeg").style.gridTemplateColumns=hasStop?"repeat(3,1fr)":"1fr 1fr";
+ document.querySelectorAll("#aiScopeSeg button").forEach(x=>x.classList.toggle("active",x.dataset.scope===aiScope));
+ const tg=$("#aiTarget");
+ if(tg){
+  if(aiScope==="stop"&&hasStop){const s=st.itin[aiStopId];tg.hidden=false;tg.textContent=`🎯 鎖定單站：${s.t} ${s.title}（自動附前後站轉乘資訊）`}
+  else tg.hidden=true;
+ }
+}
+function openAiDlg(stopId){
  if(!$("#aiDlg"))return;
+ aiStopId=(typeof stopId==="string"&&st.itin[stopId])?stopId:null;
+ aiScope=aiStopId?"stop":"day";
+ syncAiScopeUI();
  const hasB=!!(auth&&st.aikey&&st.aikey.trim());
  if($("#aiRunBtn"))$("#aiRunBtn").hidden=!hasB;
- if($("#aiOut")){$("#aiOut").hidden=true;$("#aiOut").textContent=""}
+ if($("#aiOut")){$("#aiOut").hidden=true;$("#aiOut").innerHTML=""}
  if($("#aiHint"))$("#aiHint").textContent=hasB?"✅ 已登入白名單並設定免費 Key：可直接點「✨ APP 內免費 AI 健檢」，或一鍵複製貼給外部 AI。":(auth?"💡 尚未填寫免費 Key：目前可直接按「📋 一鍵複製」貼給 Gemini／ChatGPT；或至「共編」貼上未綁卡的免費 Google AI Studio Key 啟用 APP 內直問。":"💡 未登入白名單僅提供「📋 一鍵複製」模式；登入白名單並於「共編」設定免費 Key 即可在 APP 內直接詢問。");
  $("#aiDlg").showModal();
 }
 document.querySelectorAll("#aiScopeSeg button").forEach(b=>b.addEventListener("click",()=>{
- aiScope=b.dataset.scope;
- document.querySelectorAll("#aiScopeSeg button").forEach(x=>x.classList.toggle("active",x===b));
+ aiScope=b.dataset.scope;syncAiScopeUI();
 }));
 if($("#aiClose"))$("#aiClose").addEventListener("click",()=>$("#aiDlg").close());
 if($("#aiCopyBtn"))$("#aiCopyBtn").addEventListener("click",async()=>{
@@ -938,7 +976,7 @@ if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
  if(!auth||!st.aikey||!st.aikey.trim())return;
  if(!navigator.onLine){showToast("📴 目前離線，請改用「一鍵複製」或連網後再試");return}
  const btn=$("#aiRunBtn"),out=$("#aiOut");
- btn.disabled=true;btn.textContent="AI 分析中…";out.hidden=false;out.textContent="⏳ 正在用免費額度（gemini-3.5-flash-lite）檢查行程踩雷點…";
+ btn.disabled=true;btn.textContent="AI 分析中…";out.hidden=false;out.innerHTML=`<p class="muted">⏳ 正在用免費額度（gemini-3.5-flash-lite）精準檢查…</p>`;
  const promptTxt=buildAiPrompt(aiScope,$("#aiQ").value.trim());
  const models=["gemini-3.5-flash-lite","gemini-3.0-flash","gemini-2.5-flash-lite"];
  try{
@@ -949,13 +987,13 @@ if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
    j=await r.json().catch(()=>({}));
    if(r.status!==404)break;
   }
-  if(r.status===429){out.textContent="⚠️ 免費額度已達目前上限（不會產生任何費用）。請稍後再試，或點「📋 一鍵複製」直接貼到 Gemini／ChatGPT App！"}
-  else if(!r.ok){out.textContent=`⚠️ 呼叫失敗（${r.status}）：${(j.error&&j.error.message)||"請確認免費 API Key 是否正確"}`}
+  if(r.status===429){out.innerHTML=`<p>⚠️ 免費額度已達目前上限（不會產生任何費用）。請稍後再試，或點「📋 一鍵複製」直接貼到 Gemini／ChatGPT App！</p>`}
+  else if(!r.ok){out.innerHTML=`<p>⚠️ 呼叫失敗（${r.status}）：${esc((j.error&&j.error.message)||"請確認免費 API Key 是否正確")}</p>`}
   else{
    const ans=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts?j.candidates[0].content.parts.map(p=>p.text||"").join(""):"";
-   out.textContent=ans||"未收到回應，請稍後再試。";
+   out.innerHTML=ans?renderMd(ans):`<p>未收到回應，請稍後再試。</p>`;
   }
- }catch(e){out.textContent="⚠️ 連線失敗，請檢查網路或改用「📋 一鍵複製」。"}
+ }catch(e){out.innerHTML=`<p>⚠️ 連線失敗，請檢查網路或改用「📋 一鍵複製」。</p>`}
  finally{btn.disabled=false;btn.textContent="✨ APP 內免費 AI 健檢"}
 });
 
@@ -1000,7 +1038,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=32","./app.js?v=32","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=33","./app.js?v=33","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1082,7 +1120,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=32").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=33").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});

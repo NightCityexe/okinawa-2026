@@ -965,7 +965,16 @@ html[data-theme="dark"] .wx-rain{background:rgba(167,139,250,.22);color:#c4b5fd}
 #updateBar .ub-acts{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 #updateBar button{appearance:none;border:0;background:#4ade80;color:#0f172a;font:inherit;font-size:.78rem;font-weight:800;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
 #updateBar button.ub-later{background:rgba(255,255,255,.18);color:#fff;padding:6px 9px}
-.ai-out{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:.86rem;line-height:1.65;color:var(--ink);white-space:pre-line;max-height:46dvh;overflow-y:auto}
+.ai-out{background:var(--surface-2);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:.88rem;line-height:1.7;color:var(--ink);max-height:55dvh;overflow-y:auto;word-break:break-word}
+.ai-out p{margin:0 0 8px}
+.ai-out p:last-child,.ai-out ul:last-child{margin-bottom:0}
+.ai-out h4{margin:12px 0 6px;font-size:.94rem;font-weight:800;color:var(--sea-d);padding-bottom:3px;border-bottom:1px solid var(--line)}
+.ai-out h4:first-child{margin-top:0}
+.ai-out ul{margin:4px 0 10px;padding-left:18px}
+.ai-out li{margin:4px 0;color:var(--ink-2)}
+.ai-out li::marker{color:var(--coral)}
+.ai-out strong{color:var(--ink);font-weight:800}
+.ai-target{font-size:.82rem;font-weight:700;color:var(--sea-d);background:var(--sea-l);padding:7px 11px;border-radius:10px}
 #printSheet{display:none}
 @media print{
   body>*:not(#printSheet){display:none!important}
@@ -1617,10 +1626,12 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
     <h2>🤖 AI 行程防踩雷健檢</h2>
     <button type="button" class="btn ghost sm" id="aiClose">關閉 ✕</button>
   </div>
-  <div class="cur-seg" id="aiScopeSeg">
-    <button type="button" class="active" data-scope="day">只檢查今天</button>
-    <button type="button" data-scope="all">檢查全部天數</button>
+  <div class="cur-seg" id="aiScopeSeg" style="grid-template-columns:repeat(3,1fr)">
+    <button type="button" data-scope="stop" id="aiScopeStop" hidden>🎯 這一站</button>
+    <button type="button" class="active" data-scope="day">📅 今天</button>
+    <button type="button" data-scope="all">🗺️ 全部天數</button>
   </div>
+  <div class="ai-target" id="aiTarget" hidden></div>
   <div>
     <label for="aiQ">補充問題（選填，空白則做完整防踩雷體檢）</label>
     <textarea id="aiQ" maxlength="300" placeholder="例：如果今天下雨改去 SAN-A Main Place，公車怎麼搭比較順？"></textarea>
@@ -1637,8 +1648,8 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 <div id="toastBar" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>↩ 復原</button></div>
 <div id="printSheet" aria-hidden="true"></div>
 
-<footer>資料來源：沖繩四天三夜行程_v4.xlsx（v32，Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
-<script src="data.js?v=32"></script>
-<script src="app.js?v=32"></script>
+<footer>資料來源：沖繩四天三夜行程_v4.xlsx（v33，Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
+<script src="data.js?v=33"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
