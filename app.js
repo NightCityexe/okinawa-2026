@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=48;
-const OFFLINE_CACHE="okinawa-guide-v48";
+const APP_VER=50;
+const OFFLINE_CACHE="okinawa-guide-v50";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -1046,8 +1046,8 @@ function makeParts(text,files){
  return parts;
 }
 const AI_MODELS_BASE=[
- {id:"gemini-4-hydrogen",label:"👑 Gemini 4 Hydrogen（最強主力・20次/天）"},
- {id:"gemini-helium",label:"🧠 Gemini Helium（高階主力・20次/天）"},
+ {id:"gemini-helium",label:"👑 Gemini Helium（最新最強主力・20次/天）"},
+ {id:"gemini-4-hydrogen",label:"🧠 Gemini 4 Hydrogen（高階主力・20次/天）"},
  {id:"gemini-3.8-flash",label:"⚡ Gemini 3.8 Flash（主力・20次/天）"},
  {id:"gemini-3.6-flash",label:"⚡ Gemini 3.6 Flash（主力・20次/天）"},
  {id:"gemini-3-flash-preview",label:"⚡ Gemini 3 Flash（主力・20次/天）"},
@@ -1056,6 +1056,21 @@ const AI_MODELS_BASE=[
 ];
 const AI_MODEL_KEY=KEY+"_aimodel";
 const AI_EXTRA_KEY=KEY+"_aiextra";
+const AI_THINK_KEY=KEY+"_aithink";
+let aiThinkLevel=(localStorage.getItem(AI_THINK_KEY)==="HIGH")?"HIGH":"MEDIUM";
+function syncAiThinkBtn(){
+ const b=$("#aiThinkBtn");if(!b)return;
+ const hi=aiThinkLevel==="HIGH";
+ b.textContent=hi?"🧠 深度":"⚡ 一般";
+ b.classList.toggle("ghost",!hi);
+}
+syncAiThinkBtn();
+if($("#aiThinkBtn"))$("#aiThinkBtn").addEventListener("click",()=>{
+ aiThinkLevel=aiThinkLevel==="HIGH"?"MEDIUM":"HIGH";
+ try{localStorage.setItem(AI_THINK_KEY,aiThinkLevel)}catch(e){}
+ syncAiThinkBtn();
+ showToast(aiThinkLevel==="HIGH"?"🧠 已切換為「深度思考（HIGH）」：最細膩、需稍等":"⚡ 已切換為「一般思考（MEDIUM）」：速度快又夠聰明");
+});
 let aiExtraModels=[];
 try{aiExtraModels=JSON.parse(localStorage.getItem(AI_EXTRA_KEY)||"[]")||[]}catch(e){aiExtraModels=[]}
 function renderAiModelSel(){
@@ -1128,13 +1143,21 @@ async function callGemini(contents,onStatus,onStream){
    if(userCtrl.signal.aborted)return false;
    if(onStatus)onStatus(`⏳ 正在由 ${m} 思考${useSearch?"（含 Google 查證）":""}…（點「🔄 新對話」可取消）`);
    const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse&key=${encodeURIComponent(st.aikey.trim())}`;
+   const tCfg={thinkingConfig:{thinkingLevel:aiThinkLevel,includeThoughts:true}};
+   const reqBody=s=>s?{contents,tools:[{google_search:{}}],generationConfig:tCfg}:{contents,generationConfig:tCfg};
    let conn=null;
    try{
-    conn=await fetchStream(url,useSearch?{contents,tools:[{google_search:{}}]}:{contents},90000);
-    if(useSearch&&(conn.res.status===400||conn.res.status===403)){
+    conn=await fetchStream(url,reqBody(useSearch),90000);
+    if(conn.res.status===400||conn.res.status===403){
      conn.cleanup();
-     if(onStatus)onStatus(`⏳ ${m} 改以純文字模式分析中…`);
-     conn=await fetchStream(url,{contents},90000);
+     if(useSearch){
+      if(onStatus)onStatus(`⏳ ${m} 改以純文字模式分析中…`);
+      conn=await fetchStream(url,reqBody(false),90000);
+     }
+     if(conn.res.status===400){
+      conn.cleanup();
+      conn=await fetchStream(url,{contents},90000);
+     }
     }
     lastRes=conn.res;
     if(!conn.res.ok){
@@ -1150,6 +1173,7 @@ async function callGemini(contents,onStatus,onStream){
     all404=false;
     const reader=conn.res.body&&conn.res.body.getReader?conn.res.body.getReader():null;
     const dec=new TextDecoder();
+    const tStart=Date.now();
     let buf="",ans="",seen=new Set(),srcs=[],lastPaint=0;
     const handleLine=line=>{
      if(!line.startsWith("data:"))return;
@@ -1165,7 +1189,7 @@ async function callGemini(contents,onStatus,onStream){
      chunks.forEach(c=>{const u=c&&c.web&&safeUrl(c.web.uri);if(u&&!seen.has(u)&&srcs.length<5){seen.add(u);srcs.push({url:u,title:(c.web.title||host(u)).slice(0,36)})}});
      const now=Date.now();
      if(ans&&onStream&&now-lastPaint>80){lastPaint=now;onStream(ans,m)}
-     else if(!ans&&gotThought&&onStatus&&now-lastPaint>300){lastPaint=now;onStatus(`🧠 ${m} 正在深度推理中，馬上開始輸出…`)}
+     else if(!ans&&gotThought&&onStatus&&now-lastPaint>400){lastPaint=now;onStatus(`🧠 ${m} 正在深度推理中（已思考 ${Math.max(1,Math.round((now-tStart)/1000))} 秒）…`)}
     };
     if(reader){
      while(true){
@@ -1303,7 +1327,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=48","./app.js?v=48","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=50","./app.js?v=50","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1385,7 +1409,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=48").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=50").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
