@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=30;
-const OFFLINE_CACHE="okinawa-guide-v30";
+const APP_VER=31;
+const OFFLINE_CACHE="okinawa-guide-v31";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -105,15 +105,15 @@ function authErr(r,e){
 async function put(path,val){if(!auth)return;try{const r=await fbFetch(`trips/${FB_CODE}/${path}`,{method:"PUT",body:JSON.stringify(val)});if(!r.ok){if(!authErr(r))setSync(false,"同步失敗，資料先存在本機，連線恢復後會再同步");return}setSync(true)}catch(e){if(!authErr(null,e))setSync(false,"同步失敗，資料先存在本機，連線恢復後會再同步")}}
 const newer=(a,b)=>!b||(a&&(a.u||0)>(b.u||0));
 function merge(r){if(!r)return;COLS.forEach(k=>{const rk=r[k]||{};Object.keys(rk).forEach(id=>{if(newer(rk[id],st[k][id]))st[k][id]=rk[id]})});
- if(r.info&&newer(r.info,st.info))st.info=r.info;if(r.people)st.people=r.people;if(r.rate!=null)st.rate=r.rate}
+ if(r.info&&newer(r.info,st.info))st.info=r.info;if(r.people)st.people=r.people;if(r.rate!=null)st.rate=r.rate;if(r.aikey!=null)st.aikey=r.aikey}
 async function pull(){if(!auth)return false;try{const r=await fbFetch(`trips/${FB_CODE}`);if(!r.ok){if(!authErr(r))setSync(false,"目前無法連線雲端，先使用本機資料");return false}merge(await r.json());save();renderAll();setSync(true);return true}catch(e){if(!authErr(null,e))setSync(false,"目前無法連線雲端，先使用本機資料");return false}}
 async function pushAll(){if(!auth)return false;try{const g=await fbFetch(`trips/${FB_CODE}`);if(!g.ok){if(!authErr(g))setSync(false,"讀取雲端失敗，請稍後再試");return false}merge(await g.json());save();
- const p={people:st.people,rate:st.rate,info:st.info};COLS.forEach(k=>p[k]=st[k]);
+ const p={people:st.people,rate:st.rate,info:st.info,aikey:st.aikey||""};COLS.forEach(k=>p[k]=st[k]);
  const r=await fbFetch(`trips/${FB_CODE}`,{method:"PATCH",body:JSON.stringify(p)});if(!r.ok){if(!authErr(r))setSync(false,"上傳失敗，請檢查網路連線");return false}setSync(true);return true}catch(e){if(!authErr(null,e))setSync(false,"上傳失敗，請檢查網路連線");return false}}
 function renderAuthUI(){const on=!!auth;
  $("#authEmail").disabled=on;$("#authPass").disabled=on;if(on)$("#authEmail").value=auth.email||"";
  $("#authLoginBtn").hidden=on;$("#syncNowBtn").hidden=!on;$("#syncOff").hidden=!on;
- if($("#vjwBox"))renderVjw();if($("#flightBox"))renderFlightQr();if($("#esimBox"))renderEsim()}
+ if($("#vjwBox"))renderVjw();if($("#flightBox"))renderFlightQr();if($("#esimBox"))renderEsim();if($("#aiKeyCard"))renderAiKeyUI()}
 function setSync(ok,msg,syncing){const el=$("#syncState"),bn=$("#syncBanner"),chip=$("#syncChip"),ct=$("#syncChipText");
  if(!auth){el.className="sync";el.textContent=msg||"目前為「本機模式」：資料只存在這台裝置。登入授權帳號即可同步。";bn.style.display=msg?"block":"none";bn.textContent=msg||"";if(chip){chip.classList.remove("on");ct.textContent="本機"}return}
  const nowStr=new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false});
@@ -548,8 +548,9 @@ function renderDays(){const d=DAYS[cur];const info=st.dayinfo[d.id]&&!st.dayinfo
  const allStops=live("itin").filter(x=>x.day===d.id).sort((a,b)=>startOf(a.t)-startOf(b.t));
  const stops=allStops.filter(x=>!x.backup),backups=allStops.filter(x=>x.backup);
  const nowId=isToday?ls.nowId:null,nowRem=isToday?ls.nowRem:0,nextId=isToday?ls.nextId:null,nextDiff=isToday?ls.nextDiff:0;
- $("#daySummary").innerHTML=`<div class="day-summary-head"><h2>${d.id} · ${TRIP_YEAR}/${d.date}（${d.wd}）${isToday?` <span class="live-badge now">${jn.demo?"模擬今天":"今天"}</span>`:""}</h2><div class="day-head-r"><span id="wxTop"></span><button type="button" class="btn ghost sm" id="editDay">✏️ 主題／住宿</button></div></div><div class="day-theme">${esc(info.theme)}</div><div class="day-stay">🛏️ ${esc(info.stay)}</div><div class="wx-row" id="wxRow"></div>`;
+ $("#daySummary").innerHTML=`<div class="day-summary-head"><h2>${d.id} · ${TRIP_YEAR}/${d.date}（${d.wd}）${isToday?` <span class="live-badge now">${jn.demo?"模擬今天":"今天"}</span>`:""}</h2><div class="day-head-r"><span id="wxTop"></span><button type="button" class="btn ghost sm" id="aiCheckBtn">🤖 AI 健檢</button><button type="button" class="btn ghost sm" id="editDay">✏️ 主題／住宿</button></div></div><div class="day-theme">${esc(info.theme)}</div><div class="day-stay">🛏️ ${esc(info.stay)}</div><div class="wx-row" id="wxRow"></div>`;
  $("#editDay").addEventListener("click",()=>{const i=st.dayinfo[d.id]||d;$("#dTheme").value=i.theme||"";$("#dStay").value=i.stay||"";$("#dayDlg").showModal()});
+ if($("#aiCheckBtn"))$("#aiCheckBtn").addEventListener("click",openAiDlg);
  loadWeather(d.id,d.date).then(wx=>{
   const wt=$("#wxTop"),wr=$("#wxRow");if(!wt||DAYS[cur].id!==d.id||!wx)return;
   wt.innerHTML=`<span class="wx-pill" title="${wx.isLive?"當地即時天氣":"當日天氣預報"}">${wxIco(wx.code)} ${wx.loc} ${wx.hi}°/${wx.lo}° · ☔${wx.rain}%</span>`;
@@ -886,6 +887,73 @@ $("#syncOff").addEventListener("click",()=>{auth=null;saveAuth();clearInterval(t
 $("#exportBtn").addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,2)],{type:"application/json"}));a.download="okinawa_trip_data.json";document.body.appendChild(a);a.click();a.remove()});
 $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));save();await pushAll();renderAll();alert("匯入完成")}catch(x){alert("檔案格式不正確")}e.target.value=""});
 
+/* ===== AI 行程防踩雷健檢（A 一鍵複製 ＋ B 白名單免費額度直問） ===== */
+let aiScope="day";
+function renderAiKeyUI(){
+ const card=$("#aiKeyCard");if(!card)return;
+ card.hidden=!auth;if(!auth)return;
+ const has=!!(st.aikey&&st.aikey.trim());
+ if($("#aiKeyInput")&&document.activeElement!==$("#aiKeyInput"))$("#aiKeyInput").value=has?st.aikey:"";
+ if($("#aiKeyStat"))$("#aiKeyStat").textContent=has?"✅ 已設定免費 Gemini Key（已同步至私人雲端，可直接於行程頁使用 AI 健檢）":"尚未設定 Key（未設定時仍可使用「📋 一鍵複製問 AI」）";
+}
+if($("#aiKeySave"))$("#aiKeySave").addEventListener("click",()=>{
+ if(!auth)return;
+ const k=$("#aiKeyInput").value.trim();
+ if(!k||k.length<20){$("#aiKeyStat").textContent="請貼上有效的 Google AI Studio Key";return}
+ st.aikey=k;save();put("aikey",k);renderAiKeyUI();showToast("已儲存免費 Gemini Key ✓");
+});
+if($("#aiKeyClear"))$("#aiKeyClear").addEventListener("click",()=>{
+ if(!auth)return;
+ st.aikey="";save();put("aikey","");if($("#aiKeyInput"))$("#aiKeyInput").value="";renderAiKeyUI();showToast("已清除 Gemini Key");
+});
+function buildAiPrompt(scope,q){
+ const targetDays=scope==="all"?DAYS:[DAYS[cur]];
+ const body=targetDays.map(d=>{
+  const info=st.dayinfo[d.id]&&!st.dayinfo[d.id].deleted?st.dayinfo[d.id]:d;
+  const stops=live("itin").filter(x=>x.day===d.id&&!x.backup).sort((a,b)=>startOf(a.t)-startOf(b.t));
+  return `【${d.id} ${TRIP_YEAR}/${d.date}(${d.wd})｜${info.theme}｜宿：${info.stay}】\n`+
+   stops.map(s=>`- ${s.t} ${s.title}（${s.mode}${s.dur?"/"+s.dur:""}）${s.detail?"｜"+s.detail.replace(/\n/g," "):""}${s.note?"｜備註："+s.note.replace(/\n/g," "):""}`).join("\n");
+ }).join("\n\n");
+ return `你是專業沖繩旅遊規劃師。請檢查以下「2026 沖繩 4 天 3 夜不自駕自助（搭單軌、公車、計程車）」最新行程，用繁體中文條列指出真正的踩雷點（公車不可刷 Suica、末班車、現金限定景點、預約、公休日、叫車等），不用客套：\n\n${body}`+(q?`\n\n【我的特別問題】\n${q}`:"");
+}
+function openAiDlg(){
+ if(!$("#aiDlg"))return;
+ const hasB=!!(auth&&st.aikey&&st.aikey.trim());
+ if($("#aiRunBtn"))$("#aiRunBtn").hidden=!hasB;
+ if($("#aiOut")){$("#aiOut").hidden=true;$("#aiOut").textContent=""}
+ if($("#aiHint"))$("#aiHint").textContent=hasB?"✅ 已登入白名單並設定免費 Key：可直接點「✨ APP 內免費 AI 健檢」，或一鍵複製貼給外部 AI。":(auth?"💡 尚未填寫免費 Key：目前可直接按「📋 一鍵複製」貼給 Gemini／ChatGPT；或至「共編」貼上未綁卡的免費 Google AI Studio Key 啟用 APP 內直問。":"💡 未登入白名單僅提供「📋 一鍵複製」模式；登入白名單並於「共編」設定免費 Key 即可在 APP 內直接詢問。");
+ $("#aiDlg").showModal();
+}
+document.querySelectorAll("#aiScopeSeg button").forEach(b=>b.addEventListener("click",()=>{
+ aiScope=b.dataset.scope;
+ document.querySelectorAll("#aiScopeSeg button").forEach(x=>x.classList.toggle("active",x===b));
+}));
+if($("#aiClose"))$("#aiClose").addEventListener("click",()=>$("#aiDlg").close());
+if($("#aiCopyBtn"))$("#aiCopyBtn").addEventListener("click",async()=>{
+ const txt=buildAiPrompt(aiScope,$("#aiQ").value.trim());
+ try{await navigator.clipboard.writeText(txt);showToast("📋 已複製行程提問！直接貼到 Gemini／ChatGPT 即可")}
+ catch(e){prompt("長按複製以下內容：",txt)}
+});
+if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
+ if(!auth||!st.aikey||!st.aikey.trim())return;
+ if(!navigator.onLine){showToast("📴 目前離線，請改用「一鍵複製」或連網後再試");return}
+ const btn=$("#aiRunBtn"),out=$("#aiOut");
+ btn.disabled=true;btn.textContent="AI 分析中…";out.hidden=false;out.textContent="⏳ 正在用免費額度（gemini-2.5-flash）檢查行程踩雷點…";
+ const promptTxt=buildAiPrompt(aiScope,$("#aiQ").value.trim());
+ try{
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(st.aikey.trim())}`;
+  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:promptTxt}]}]})});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===429){out.textContent="⚠️ 免費額度已達目前上限（不會產生任何費用）。請稍後再試，或點「📋 一鍵複製」直接貼到 Gemini／ChatGPT App！"}
+  else if(!r.ok){out.textContent=`⚠️ 呼叫失敗（${r.status}）：${(j.error&&j.error.message)||"請確認免費 API Key 是否正確"}`}
+  else{
+   const ans=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts?j.candidates[0].content.parts.map(p=>p.text||"").join(""):"";
+   out.textContent=ans||"未收到回應，請稍後再試。";
+  }
+ }catch(e){out.textContent="⚠️ 連線失敗，請檢查網路或改用「📋 一鍵複製」。"}
+ finally{btn.disabled=false;btn.textContent="✨ APP 內免費 AI 健檢"}
+});
+
 /* ===== 全手冊快速搜尋 ===== */
 function runSearch(q){
  const box=$("#searchList"),meta=$("#searchMeta");if(!box)return;
@@ -927,7 +995,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=30","./app.js?v=30","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=31","./app.js?v=31","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1009,7 +1077,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=30").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=31").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
