@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=43;
-const OFFLINE_CACHE="okinawa-guide-v43";
+const APP_VER=44;
+const OFFLINE_CACHE="okinawa-guide-v44";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -1009,6 +1009,7 @@ function openAiDlg(stopId,resume=false){
  syncAiScopeUI();
  const hasB=!!(auth&&st.aikey&&st.aikey.trim());
  if($("#aiRunBtn"))$("#aiRunBtn").hidden=!hasB;
+ if($("#aiModelRow"))$("#aiModelRow").hidden=!hasB;
  if($("#aiHint"))$("#aiHint").textContent=hasB?"✅ 支援拍照／附圖提問、連續追問，按「— 縮小」可暫存對話隨時回來！":(auth?"💡 尚未填寫免費 Key：可用「📋 一鍵複製」；或至「共編」填未綁卡免費 Key 啟用 APP 內直問。":"💡 未登入白名單僅提供「📋 一鍵複製」；登入白名單並設免費 Key 即可直接問。");
  $("#aiDlg").showModal();
 }
@@ -1041,22 +1042,93 @@ function makeParts(text,files){
  });
  return parts;
 }
+const AI_MODELS_BASE=[
+ {id:"gemini-4-hydrogen",label:"👑 Gemini 4 Hydrogen（最強主力・20次/天）"},
+ {id:"gemini-helium",label:"🧠 Gemini Helium（高階主力・20次/天）"},
+ {id:"gemini-3.8-flash",label:"⚡ Gemini 3.8 Flash（主力・20次/天）"},
+ {id:"gemini-3.6-flash",label:"⚡ Gemini 3.6 Flash（主力・20次/天）"},
+ {id:"gemini-3-flash",label:"⚡ Gemini 3 Flash（主力・20次/天）"},
+ {id:"gemini-3.5-flash-lite",label:"🪶 Gemini 3.5 Flash Lite（輕量・500次/天）"},
+ {id:"gemini-3.1-flash-lite",label:"🪶 Gemini 3.1 Flash Lite（輕量・500次/天）"},
+ {id:"gemini-2.5-flash-lite",label:"🪶 Gemini 2.5 Flash Lite（保底・20次/天）"}
+];
+const AI_MODEL_KEY=KEY+"_aimodel";
+const AI_EXTRA_KEY=KEY+"_aiextra";
+let aiExtraModels=[];
+try{aiExtraModels=JSON.parse(localStorage.getItem(AI_EXTRA_KEY)||"[]")||[]}catch(e){aiExtraModels=[]}
+function renderAiModelSel(){
+ const sel=$("#aiModelSel");if(!sel)return;
+ const saved=localStorage.getItem(AI_MODEL_KEY)||"auto";
+ let html=`<option value="auto">✨ 自動最強接力（由強到弱自動切換・推薦）</option>`;
+ html+=`<optgroup label="🏆 內建免費模型（由強到弱）">`+AI_MODELS_BASE.map(m=>`<option value="${esc(m.id)}">${esc(m.label)}</option>`).join("")+`</optgroup>`;
+ if(aiExtraModels.length)html+=`<optgroup label="🆕 Google 偵測到的新模型">`+aiExtraModels.map(m=>`<option value="${esc(m.id)}">🆕 ${esc(m.label||m.id)}</option>`).join("")+`</optgroup>`;
+ sel.innerHTML=html;
+ sel.value=[...sel.options].some(o=>o.value===saved)?saved:"auto";
+}
+renderAiModelSel();
+if($("#aiModelSel"))$("#aiModelSel").addEventListener("change",e=>{try{localStorage.setItem(AI_MODEL_KEY,e.target.value)}catch(err){}});
+async function discoverGeminiModels(silent=false){
+ if(!auth||!st.aikey||!st.aikey.trim())return[];
+ const btn=$("#aiModelRefresh");
+ if(btn&&!silent){btn.disabled=true;btn.textContent="檢查中…"}
+ try{
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(st.aikey.trim())}`);
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!Array.isArray(j.models))throw new Error((j.error&&j.error.message)||r.status);
+  const baseIds=new Set(AI_MODELS_BASE.map(m=>m.id));
+  const skip=/(tts|image|imagen|video|veo|lyria|genie|live|transcribe|embedding|robotics|decision|omni|aqa|vision|banana|gemma|learnlm|computer-use|deep-research|pro-exp|2\.0-flash|1\.5|1\.0)/i;
+  const found=j.models.filter(m=>{
+   const id=(m.name||"").replace(/^models\//,"");
+   const methods=m.supportedGenerationMethods||[];
+   return /^gemini-/i.test(id)&&methods.includes("generateContent")&&!skip.test(id)&&!baseIds.has(id);
+  }).map(m=>{const id=(m.name||"").replace(/^models\//,"");return{id,label:m.displayName||id}});
+  found.sort((a,b)=>b.id.localeCompare(a.id,undefined,{numeric:true}));
+  aiExtraModels=found;
+  try{localStorage.setItem(AI_EXTRA_KEY,JSON.stringify(found))}catch(e){}
+  renderAiModelSel();
+  if(!silent)showToast(found.length?`🆕 偵測到 ${found.length} 個可用新模型，已加入選單！`:"✅ 目前內建 8 個已是最新可用模型");
+  return found.map(x=>x.id);
+ }catch(e){
+  if(!silent)showToast("⚠️ 無法取得最新模型清單，請稍後再試");
+  return[];
+ }finally{
+  if(btn&&!silent){btn.disabled=false;btn.textContent="🔄 新模型"}
+ }
+}
+if($("#aiModelRefresh"))$("#aiModelRefresh").addEventListener("click",()=>discoverGeminiModels(false));
 async function callGemini(contents){
- const models=["gemini-4-hydrogen","gemini-helium","gemini-3.8-flash","gemini-3.6-flash","gemini-3-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-2.5-flash-lite"];
- let r=null,j={},usedModel="";
- for(const m of models){
-  const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(st.aikey.trim())}`;
-  r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents,tools:[{google_search:{}}]})});
-  j=await r.json().catch(()=>({}));
-  if(r.status===400){
-   r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})});
+ const picked=($("#aiModelSel")&&$("#aiModelSel").value)||"auto";
+ const baseIds=AI_MODELS_BASE.map(m=>m.id);
+ const extraIds=aiExtraModels.map(m=>m.id);
+ let models;
+ if(picked==="auto")models=[...baseIds,...extraIds];
+ else{
+  const idx=baseIds.indexOf(picked);
+  models=idx>=0?[...baseIds.slice(idx),...extraIds]:[picked,...baseIds];
+ }
+ let r=null,j={},usedModel="",all404=true;
+ const tryList=async list=>{
+  for(const m of list){
+   const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(st.aikey.trim())}`;
+   r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents,tools:[{google_search:{}}]})});
    j=await r.json().catch(()=>({}));
+   if(r.status===400){
+    r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})});
+    j=await r.json().catch(()=>({}));
+   }
+   if(r.status!==404)all404=false;
+   if(r.ok){usedModel=m;return true}
+   if(r.status!==404&&r.status!==429&&r.status!==403)return false;
   }
-  if(r.ok){usedModel=m;break}
-  if(r.status!==404&&r.status!==429&&r.status!==403)break;
+  return false;
+ };
+ let ok=await tryList(models);
+ if(!ok&&all404){
+  const fresh=(await discoverGeminiModels(true)).filter(id=>!models.includes(id));
+  if(fresh.length)ok=await tryList(fresh);
  }
  if(r&&r.status===429)return{err:"⚠️ 免費額度已達目前上限（不會產生任何費用）。請稍後再試，或點「📋 一鍵複製」貼到 Gemini／ChatGPT App！"};
- if(!r||!r.ok)return{err:`⚠️ 呼叫失敗（${r?r.status:"網路"}）：${(j.error&&j.error.message)||"請確認免費 API Key 是否正確"}`};
+ if(!ok||!r||!r.ok)return{err:`⚠️ 呼叫失敗（${r?r.status:"網路"}）：${(j.error&&j.error.message)||"請確認免費 API Key 是否正確"}`};
  const cand=j.candidates&&j.candidates[0];
  const ans=cand&&cand.content&&cand.content.parts?cand.content.parts.map(p=>p.text||"").join(""):"";
  const chunks=(cand&&cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[];
@@ -1162,7 +1234,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=43","./app.js?v=43","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=44","./app.js?v=44","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1244,7 +1316,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=43").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=44").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
