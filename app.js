@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=36;
-const OFFLINE_CACHE="okinawa-guide-v36";
+const APP_VER=37;
+const OFFLINE_CACHE="okinawa-guide-v37";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -889,7 +889,7 @@ $("#exportBtn").addEventListener("click",()=>{const a=document.createElement("a"
 $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));save();await pushAll();renderAll();alert("匯入完成")}catch(x){alert("檔案格式不正確")}e.target.value=""});
 
 /* ===== AI 行程防踩雷健檢（A 一鍵複製 ＋ B 白名單免費額度直問，支援單站／當天／全部） ===== */
-let aiScope="day",aiStopId=null,aiHist=[],aiDisplay=[];
+let aiScope="day",aiStopId=null,aiHist=[],aiDisplay=[],aiInitImg=null,aiFollowImg=null;
 function renderMd(raw){
  const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/`([^`]+)`/g,"<code>$1</code>");
  const lines=String(raw||"").replace(/\r\n/g,"\n").split("\n");
@@ -924,6 +924,9 @@ if($("#aiKeyClear"))$("#aiKeyClear").addEventListener("click",()=>{
 });
 function fmtStopLine(s){return `${s.t} ${s.title}（${s.mode}${s.dur?"/"+s.dur:""}）${s.detail?"｜"+s.detail.replace(/\n/g," "):""}${s.note?"｜備註："+s.note.replace(/\n/g," "):""}`}
 function buildAiPrompt(scope,q){
+ if(scope==="free"){
+  return `請用繁體中文回答以下日本沖繩旅遊相關問題（若有附圖請仔細判讀圖片中的日文、價格、菜單或站牌資訊），嚴禁自我介紹或開場白，直接條列重點解答：\n\n${q||"請幫我翻譯並說明這張圖片的重點內容。"}`;
+ }
  if(scope==="stop"&&aiStopId&&st.itin[aiStopId]){
   const target=st.itin[aiStopId];
   const d=DAYS.find(x=>x.id===target.day)||DAYS[cur];
@@ -941,10 +944,33 @@ function buildAiPrompt(scope,q){
  }).join("\n\n");
  return `請檢查以下「2026 沖繩 4 天 3 夜不自駕自助（搭單軌、公車、計程車）」最新行程的踩雷點（公車不可刷 Suica、末班車、現金限定景點、預約、公休日、叫車等），用繁體中文輸出。嚴禁自我介紹或開場白，第一行直接從「1.」開始，並嚴格使用以下格式：\n1. **簡短標題**\n- **問題**：直接點出風險或踩雷點\n- **正解**：具體解法或建議（關鍵字與時間加粗）\n\n${body}`+(q?`\n\n【我的特別問題】\n${q}`:"");
 }
+function updateAiFab(){
+ const fab=$("#aiFab");if(!fab)return;
+ const active=aiHist.length>0;
+ fab.classList.toggle("has-chat",active);
+ fab.textContent=active?`🤖 繼續對話 (${Math.ceil(aiHist.length/2)})`:"🤖 AI 助手";
+}
+function renderAiImgPrev(boxId,dataUrl,onClear){
+ const box=$(boxId);if(!box)return;
+ if(!dataUrl){box.hidden=true;box.innerHTML="";return}
+ box.hidden=false;
+ box.innerHTML=`<img src="${dataUrl}" alt="附圖預覽"><span style="flex:1">已附加圖片（已壓縮省額度）</span><button type="button" class="btn danger sm">移除</button>`;
+ box.querySelector("button").addEventListener("click",onClear);
+}
+if($("#aiImgFile"))$("#aiImgFile").addEventListener("change",async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f)return;
+ try{aiInitImg=await compress(f,0.78,1024);renderAiImgPrev("#aiImgPrev",aiInitImg,()=>{aiInitImg=null;renderAiImgPrev("#aiImgPrev",null)})}
+ catch(err){showToast("圖片讀取失敗（HEIC 請轉 JPG）")}
+});
+if($("#aiFollowImgFile"))$("#aiFollowImgFile").addEventListener("change",async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f)return;
+ try{aiFollowImg=await compress(f,0.78,1024);renderAiImgPrev("#aiFollowImgPrev",aiFollowImg,()=>{aiFollowImg=null;renderAiImgPrev("#aiFollowImgPrev",null)})}
+ catch(err){showToast("圖片讀取失敗（HEIC 請轉 JPG）")}
+});
 function syncAiScopeUI(){
  const hasStop=!!(aiStopId&&st.itin[aiStopId]);
  if($("#aiScopeStop"))$("#aiScopeStop").hidden=!hasStop;
- if($("#aiScopeSeg"))$("#aiScopeSeg").style.gridTemplateColumns=hasStop?"repeat(3,1fr)":"1fr 1fr";
+ if($("#aiScopeSeg"))$("#aiScopeSeg").style.gridTemplateColumns=hasStop?"repeat(4,1fr)":"repeat(3,1fr)";
  document.querySelectorAll("#aiScopeSeg button").forEach(x=>x.classList.toggle("active",x.dataset.scope===aiScope));
  const tg=$("#aiTarget");
  if(tg){
@@ -952,27 +978,47 @@ function syncAiScopeUI(){
   else tg.hidden=true;
  }
 }
-function openAiDlg(stopId){
+function resetAiChat(){
+ aiHist=[];aiDisplay=[];aiInitImg=null;aiFollowImg=null;
+ renderAiImgPrev("#aiImgPrev",null);renderAiImgPrev("#aiFollowImgPrev",null);
+ if($("#aiOut")){$("#aiOut").hidden=true;$("#aiOut").innerHTML=""}
+ if($("#aiFollowWrap"))$("#aiFollowWrap").hidden=true;
+ if($("#aiFollowIn"))$("#aiFollowIn").value="";
+ if($("#aiRunBtn"))$("#aiRunBtn").textContent="✨ APP 內免費 AI";
+ updateAiFab();
+}
+function openAiDlg(stopId,resume=false){
  if(!$("#aiDlg"))return;
- aiStopId=(typeof stopId==="string"&&st.itin[stopId])?stopId:null;
- aiScope=aiStopId?"stop":"day";
- aiHist=[];aiDisplay=[];
+ if(!resume){
+  const newStop=(typeof stopId==="string"&&st.itin[stopId])?stopId:null;
+  if(newStop&&newStop!==aiStopId){resetAiChat();aiStopId=newStop;aiScope="stop"}
+  else if(!aiHist.length){aiStopId=newStop;aiScope=newStop?"stop":"day"}
+ }
  syncAiScopeUI();
  const hasB=!!(auth&&st.aikey&&st.aikey.trim());
  if($("#aiRunBtn"))$("#aiRunBtn").hidden=!hasB;
- if($("#aiOut")){$("#aiOut").hidden=true;$("#aiOut").innerHTML=""}
- if($("#aiFollowRow"))$("#aiFollowRow").hidden=true;
- if($("#aiFollowIn"))$("#aiFollowIn").value="";
- if($("#aiHint"))$("#aiHint").textContent=hasB?"✅ 已登入白名單並設定免費 Key：可直接點「✨ APP 內免費 AI 健檢」，回覆後還可繼續追問！":(auth?"💡 尚未填寫免費 Key：目前可直接按「📋 一鍵複製」貼給 Gemini／ChatGPT；或至「共編」貼上未綁卡的免費 Google AI Studio Key 啟用 APP 內直問。":"💡 未登入白名單僅提供「📋 一鍵複製」模式；登入白名單並於「共編」設定免費 Key 即可在 APP 內直接詢問。");
+ if($("#aiHint"))$("#aiHint").textContent=hasB?"✅ 支援拍照／附圖提問、連續追問，按「— 縮小」可暫存對話隨時回來！":(auth?"💡 尚未填寫免費 Key：可用「📋 一鍵複製」；或至「共編」填未綁卡免費 Key 啟用 APP 內直問。":"💡 未登入白名單僅提供「📋 一鍵複製」；登入白名單並設免費 Key 即可直接問。");
  $("#aiDlg").showModal();
 }
+if($("#aiFab"))$("#aiFab").addEventListener("click",()=>openAiDlg(null,true));
+if($("#aiMinBtn"))$("#aiMinBtn").addEventListener("click",()=>{$("#aiDlg").close();updateAiFab()});
+if($("#aiResetBtn"))$("#aiResetBtn").addEventListener("click",()=>{resetAiChat();aiStopId=null;aiScope="day";syncAiScopeUI();showToast("已開啟新對話")});
 function renderAiThread(loadingMsg){
  const out=$("#aiOut");if(!out)return;
  out.hidden=false;
- let html=aiDisplay.map(m=>m.role==="user"?`<div class="ai-q-bubble">🙋 ${esc(m.text)}</div>`:`<div class="ai-a-block">${renderMd(m.text)}</div>`).join("");
+ let html=aiDisplay.map(m=>m.role==="user"?`<div class="ai-q-bubble">🙋 ${esc(m.text)}${m.img?`<img src="${m.img}" alt="提問附圖">`:""}</div>`:`<div class="ai-a-block">${renderMd(m.text)}</div>`).join("");
  if(loadingMsg)html+=`<p class="muted" style="margin-top:8px">${esc(loadingMsg)}</p>`;
  out.innerHTML=html;
  out.scrollTop=out.scrollHeight;
+}
+function makeParts(text,dataUrl){
+ const parts=[{text}];
+ if(dataUrl&&dataUrl.includes(",")){
+  const [meta,b64]=dataUrl.split(",");
+  const mime=(/data:([^;]+)/.exec(meta)||[])[1]||"image/jpeg";
+  parts.push({inlineData:{mimeType:mime,data:b64}});
+ }
+ return parts;
 }
 async function callGemini(contents){
  const models=["gemini-3.5-flash-lite","gemini-3.0-flash","gemini-2.5-flash-lite"];
@@ -991,7 +1037,6 @@ async function callGemini(contents){
 document.querySelectorAll("#aiScopeSeg button").forEach(b=>b.addEventListener("click",()=>{
  aiScope=b.dataset.scope;syncAiScopeUI();
 }));
-if($("#aiClose"))$("#aiClose").addEventListener("click",()=>$("#aiDlg").close());
 if($("#aiCopyBtn"))$("#aiCopyBtn").addEventListener("click",async()=>{
  const txt=buildAiPrompt(aiScope,$("#aiQ").value.trim());
  try{await navigator.clipboard.writeText(txt);showToast("📋 已複製行程提問！直接貼到 Gemini／ChatGPT 即可")}
@@ -1000,40 +1045,45 @@ if($("#aiCopyBtn"))$("#aiCopyBtn").addEventListener("click",async()=>{
 if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
  if(!auth||!st.aikey||!st.aikey.trim())return;
  if(!navigator.onLine){showToast("📴 目前離線，請改用「一鍵複製」或連網後再試");return}
- const btn=$("#aiRunBtn"),fRow=$("#aiFollowRow");
+ const btn=$("#aiRunBtn"),fWrap=$("#aiFollowWrap");
  btn.disabled=true;btn.textContent="AI 分析中…";
- aiHist=[];aiDisplay=[];if(fRow)fRow.hidden=true;
- const promptTxt=buildAiPrompt(aiScope,$("#aiQ").value.trim());
- renderAiThread("⏳ 正在用免費額度（gemini-3.5-flash-lite）精準檢查…");
+ const qText=$("#aiQ").value.trim(),imgSnap=aiInitImg;
+ aiHist=[];aiDisplay=[];if(fWrap)fWrap.hidden=true;
+ const promptTxt=buildAiPrompt(aiScope,qText);
+ if(qText||imgSnap)aiDisplay.push({role:"user",text:qText||(imgSnap?"（已上傳圖片詢問）":""),img:imgSnap});
+ renderAiThread("⏳ 正在用免費額度（gemini-3.5-flash-lite）分析中…");
  try{
-  const nextContents=[{role:"user",parts:[{text:promptTxt}]}];
-  const res=await callGemini(nextContents);
-  if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
-  else{
-   aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
-   aiDisplay=[{role:"model",text:res.ans}];
-   renderAiThread();
-   if(fRow)fRow.hidden=false;
-  }
- }catch(e){aiDisplay.push({role:"model",text:"⚠️ 連線失敗，請檢查網路或改用「📋 一鍵複製」。"});renderAiThread()}
- finally{btn.disabled=false;btn.textContent="✨ 重新健檢"}
-});
-async function sendAiFollow(){
- if(!auth||!st.aikey||!st.aikey.trim()||!aiHist.length)return;
- const inp=$("#aiFollowIn"),btn=$("#aiFollowBtn");
- const q=inp.value.trim();if(!q)return;
- if(!navigator.onLine){showToast("📴 目前離線，無法繼續追問");return}
- inp.value="";inp.disabled=true;btn.disabled=true;btn.textContent="思考中…";
- aiDisplay.push({role:"user",text:q});
- renderAiThread("⏳ AI 正在思考回覆…");
- try{
-  const nextContents=[...aiHist,{role:"user",parts:[{text:q}]}];
+  const nextContents=[{role:"user",parts:makeParts(promptTxt,imgSnap)}];
   const res=await callGemini(nextContents);
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
    aiDisplay.push({role:"model",text:res.ans});
-   renderAiThread();
+   aiInitImg=null;renderAiImgPrev("#aiImgPrev",null);
+   renderAiThread();updateAiFab();
+   if(fWrap)fWrap.hidden=false;
+  }
+ }catch(e){aiDisplay.push({role:"model",text:"⚠️ 連線失敗，請檢查網路或改用「📋 一鍵複製」。"});renderAiThread()}
+ finally{btn.disabled=false;btn.textContent="✨ 重新詢問"}
+});
+async function sendAiFollow(){
+ if(!auth||!st.aikey||!st.aikey.trim()||!aiHist.length)return;
+ const inp=$("#aiFollowIn"),btn=$("#aiFollowBtn");
+ const q=inp.value.trim(),imgSnap=aiFollowImg;
+ if(!q&&!imgSnap)return;
+ if(!navigator.onLine){showToast("📴 目前離線，無法繼續追問");return}
+ inp.value="";aiFollowImg=null;renderAiImgPrev("#aiFollowImgPrev",null);
+ inp.disabled=true;btn.disabled=true;btn.textContent="思考中…";
+ aiDisplay.push({role:"user",text:q||"（附圖追問）",img:imgSnap});
+ renderAiThread("⏳ AI 正在思考回覆…");
+ try{
+  const nextContents=[...aiHist,{role:"user",parts:makeParts(q||"請幫我看這張圖片並回答重點。",imgSnap)}];
+  const res=await callGemini(nextContents);
+  if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
+  else{
+   aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
+   aiDisplay.push({role:"model",text:res.ans});
+   renderAiThread();updateAiFab();
   }
  }catch(e){aiDisplay.push({role:"model",text:"⚠️ 連線失敗，請稍後再試。"});renderAiThread()}
  finally{inp.disabled=false;btn.disabled=false;btn.textContent="追問";inp.focus()}
@@ -1082,7 +1132,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=36","./app.js?v=36","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=37","./app.js?v=37","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1164,7 +1214,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=36").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=37").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});

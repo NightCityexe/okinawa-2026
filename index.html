@@ -977,6 +977,12 @@ html[data-theme="dark"] .wx-rain{background:rgba(167,139,250,.22);color:#c4b5fd}
 .ai-target{font-size:.82rem;font-weight:700;color:var(--sea-d);background:var(--sea-l);padding:7px 11px;border-radius:10px}
 .ai-q-bubble{margin:12px 0 8px;padding:8px 12px;border-radius:12px;background:var(--sea);color:#fff;font-size:.84rem;font-weight:700}
 .ai-q-bubble:first-child{margin-top:0}
+.ai-q-bubble img{display:block;max-width:160px;max-height:120px;border-radius:8px;margin-top:6px;object-fit:cover}
+.ai-img-prev{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--sea-d);background:var(--sea-l);padding:6px 10px;border-radius:10px}
+.ai-img-prev img{width:40px;height:40px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}
+.ai-fab{position:fixed;left:24px;bottom:28px;z-index:35;border-radius:999px;padding:11px 16px;min-height:46px;font-size:.88rem;box-shadow:0 10px 24px -6px rgba(11,110,153,.48),0 2px 6px rgba(0,0,0,.14)}
+.ai-fab.has-chat{background:linear-gradient(135deg,#0ea5e9,#074b6b);box-shadow:0 0 0 3px rgba(74,222,128,.45),0 10px 24px -6px rgba(11,110,153,.55)}
+@media (max-width:680px){.ai-fab{left:14px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 14px);padding:10px 14px;font-size:.84rem}}
 #printSheet{display:none}
 @media print{
   body>*:not(#printSheet){display:none!important}
@@ -1622,40 +1628,54 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
   </div>
 </dialog>
 
-<!-- AI 行程健檢視窗（A 模式一鍵複製 + B 模式白名單免費額度直問） -->
-<dialog id="aiDlg" aria-label="AI 行程健檢"><form method="dialog" onsubmit="return false">
+<!-- AI 行程助手視窗（懸浮開啟、可縮小保留對話、支援拍照／傳圖提問與連續追問） -->
+<dialog id="aiDlg" aria-label="AI 旅遊助手"><form method="dialog" onsubmit="return false">
   <div class="card-head" style="margin:0">
-    <h2>🤖 AI 行程防踩雷健檢</h2>
-    <button type="button" class="btn ghost sm" id="aiClose">關閉 ✕</button>
+    <h2>🤖 AI 旅遊助手</h2>
+    <div class="stop-acts">
+      <button type="button" class="btn ghost sm" id="aiResetBtn" title="清除目前對話重新開始">🔄 新對話</button>
+      <button type="button" class="btn ghost sm" id="aiMinBtn" title="縮小暫存，稍後可繼續對話">— 縮小</button>
+    </div>
   </div>
   <div class="cur-seg" id="aiScopeSeg" style="grid-template-columns:repeat(3,1fr)">
     <button type="button" data-scope="stop" id="aiScopeStop" hidden>🎯 這一站</button>
     <button type="button" class="active" data-scope="day">📅 今天</button>
-    <button type="button" data-scope="all">🗺️ 全部天數</button>
+    <button type="button" data-scope="all">🗺️ 全行程</button>
+    <button type="button" data-scope="free">💬 自由問</button>
   </div>
   <div class="ai-target" id="aiTarget" hidden></div>
-  <div>
-    <label for="aiQ">補充問題（選填，空白則做完整防踩雷體檢）</label>
-    <textarea id="aiQ" maxlength="300" placeholder="例：如果今天下雨改去 SAN-A Main Place，公車怎麼搭比較順？"></textarea>
-  </div>
-  <div class="toolbar" style="margin:0">
-    <button type="button" class="btn" id="aiRunBtn" style="flex:1" hidden>✨ APP 內免費 AI 健檢</button>
-    <button type="button" class="btn ghost" id="aiCopyBtn" style="flex:1">📋 一鍵複製問 Gemini／ChatGPT</button>
+  <div id="aiInitWrap" style="display:grid;gap:8px">
+    <div>
+      <label for="aiQ">問題或說明（選填；選「💬 自由問」可直接拍菜單／藥妝提問）</label>
+      <textarea id="aiQ" maxlength="300" placeholder="例：這張菜單推薦點什麼？／如果下雨改去逛街公車怎麼搭？"></textarea>
+    </div>
+    <div class="toolbar" style="margin:0">
+      <label class="btn ghost sm" style="margin:0;cursor:pointer">📷 拍照／附圖<input type="file" id="aiImgFile" accept="image/*" hidden></label>
+      <button type="button" class="btn" id="aiRunBtn" style="flex:1" hidden>✨ APP 內免費 AI</button>
+      <button type="button" class="btn ghost" id="aiCopyBtn" style="flex:1">📋 一鍵複製</button>
+    </div>
+    <div class="ai-img-prev" id="aiImgPrev" hidden></div>
   </div>
   <div class="muted" id="aiHint" style="font-size:.78rem"></div>
   <div class="ai-out" id="aiOut" hidden></div>
-  <div class="inline" id="aiFollowRow" hidden>
-    <input id="aiFollowIn" type="text" maxlength="300" placeholder="繼續追問（例：那改搭幾點的車比較保險？）">
-    <button type="button" class="btn sm" id="aiFollowBtn">追問</button>
+  <div id="aiFollowWrap" style="display:grid;gap:6px" hidden>
+    <div class="ai-img-prev" id="aiFollowImgPrev" hidden></div>
+    <div class="inline">
+      <label class="btn ghost sm" style="margin:0;cursor:pointer;flex:0 0 auto" title="追問附圖">📷<input type="file" id="aiFollowImgFile" accept="image/*" hidden></label>
+      <input id="aiFollowIn" type="text" maxlength="300" placeholder="繼續追問（可附圖片或文字）">
+      <button type="button" class="btn sm" id="aiFollowBtn">追問</button>
+    </div>
   </div>
 </form></dialog>
+
+<button type="button" class="btn ai-fab" id="aiFab" title="開啟 AI 旅遊助手">🤖 AI 助手</button>
 
 <div id="updateBar" hidden><div class="ub-txt"><span id="updateTitle">✨ 偵測到新版本</span><span class="ub-notes" id="updateNotes"></span></div><div class="ub-acts"><button type="button" id="updateReloadBtn">立即更新</button><button type="button" class="ub-later" id="updateLaterBtn" aria-label="稍後">✕</button></div></div>
 <div id="toastBar" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>↩ 復原</button></div>
 <div id="printSheet" aria-hidden="true"></div>
 
-<footer>資料來源：沖繩四天三夜行程_v4.xlsx（v36，Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
-<script src="data.js?v=36"></script>
-<script src="app.js?v=36"></script>
+<footer>資料來源：沖繩四天三夜行程_v4.xlsx（v37，Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
+<script src="data.js?v=37"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>
