@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=33;
-const OFFLINE_CACHE="okinawa-guide-v33";
+const APP_VER=34;
+const OFFLINE_CACHE="okinawa-guide-v34";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -889,7 +889,7 @@ $("#exportBtn").addEventListener("click",()=>{const a=document.createElement("a"
 $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));save();await pushAll();renderAll();alert("匯入完成")}catch(x){alert("檔案格式不正確")}e.target.value=""});
 
 /* ===== AI 行程防踩雷健檢（A 一鍵複製 ＋ B 白名單免費額度直問，支援單站／當天／全部） ===== */
-let aiScope="day",aiStopId=null;
+let aiScope="day",aiStopId=null,aiHist=[],aiDisplay=[];
 function renderMd(raw){
  const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/`([^`]+)`/g,"<code>$1</code>");
  const lines=String(raw||"").replace(/\r\n/g,"\n").split("\n");
@@ -956,12 +956,37 @@ function openAiDlg(stopId){
  if(!$("#aiDlg"))return;
  aiStopId=(typeof stopId==="string"&&st.itin[stopId])?stopId:null;
  aiScope=aiStopId?"stop":"day";
+ aiHist=[];aiDisplay=[];
  syncAiScopeUI();
  const hasB=!!(auth&&st.aikey&&st.aikey.trim());
  if($("#aiRunBtn"))$("#aiRunBtn").hidden=!hasB;
  if($("#aiOut")){$("#aiOut").hidden=true;$("#aiOut").innerHTML=""}
- if($("#aiHint"))$("#aiHint").textContent=hasB?"✅ 已登入白名單並設定免費 Key：可直接點「✨ APP 內免費 AI 健檢」，或一鍵複製貼給外部 AI。":(auth?"💡 尚未填寫免費 Key：目前可直接按「📋 一鍵複製」貼給 Gemini／ChatGPT；或至「共編」貼上未綁卡的免費 Google AI Studio Key 啟用 APP 內直問。":"💡 未登入白名單僅提供「📋 一鍵複製」模式；登入白名單並於「共編」設定免費 Key 即可在 APP 內直接詢問。");
+ if($("#aiFollowRow"))$("#aiFollowRow").hidden=true;
+ if($("#aiFollowIn"))$("#aiFollowIn").value="";
+ if($("#aiHint"))$("#aiHint").textContent=hasB?"✅ 已登入白名單並設定免費 Key：可直接點「✨ APP 內免費 AI 健檢」，回覆後還可繼續追問！":(auth?"💡 尚未填寫免費 Key：目前可直接按「📋 一鍵複製」貼給 Gemini／ChatGPT；或至「共編」貼上未綁卡的免費 Google AI Studio Key 啟用 APP 內直問。":"💡 未登入白名單僅提供「📋 一鍵複製」模式；登入白名單並於「共編」設定免費 Key 即可在 APP 內直接詢問。");
  $("#aiDlg").showModal();
+}
+function renderAiThread(loadingMsg){
+ const out=$("#aiOut");if(!out)return;
+ out.hidden=false;
+ let html=aiDisplay.map(m=>m.role==="user"?`<div class="ai-q-bubble">🙋 ${esc(m.text)}</div>`:`<div class="ai-a-block">${renderMd(m.text)}</div>`).join("");
+ if(loadingMsg)html+=`<p class="muted" style="margin-top:8px">${esc(loadingMsg)}</p>`;
+ out.innerHTML=html;
+ out.scrollTop=out.scrollHeight;
+}
+async function callGemini(contents){
+ const models=["gemini-3.5-flash-lite","gemini-3.0-flash","gemini-2.5-flash-lite"];
+ let r=null,j={};
+ for(const m of models){
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(st.aikey.trim())}`;
+  r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})});
+  j=await r.json().catch(()=>({}));
+  if(r.status!==404)break;
+ }
+ if(r.status===429)return{err:"⚠️ 免費額度已達目前上限（不會產生任何費用）。請稍後再試，或點「📋 一鍵複製」貼到 Gemini／ChatGPT App！"};
+ if(!r.ok)return{err:`⚠️ 呼叫失敗（${r.status}）：${(j.error&&j.error.message)||"請確認免費 API Key 是否正確"}`};
+ const ans=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts?j.candidates[0].content.parts.map(p=>p.text||"").join(""):"";
+ return{ans:ans||"未收到回應，請稍後再試。"};
 }
 document.querySelectorAll("#aiScopeSeg button").forEach(b=>b.addEventListener("click",()=>{
  aiScope=b.dataset.scope;syncAiScopeUI();
@@ -975,27 +1000,46 @@ if($("#aiCopyBtn"))$("#aiCopyBtn").addEventListener("click",async()=>{
 if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
  if(!auth||!st.aikey||!st.aikey.trim())return;
  if(!navigator.onLine){showToast("📴 目前離線，請改用「一鍵複製」或連網後再試");return}
- const btn=$("#aiRunBtn"),out=$("#aiOut");
- btn.disabled=true;btn.textContent="AI 分析中…";out.hidden=false;out.innerHTML=`<p class="muted">⏳ 正在用免費額度（gemini-3.5-flash-lite）精準檢查…</p>`;
+ const btn=$("#aiRunBtn"),fRow=$("#aiFollowRow");
+ btn.disabled=true;btn.textContent="AI 分析中…";
+ aiHist=[];aiDisplay=[];if(fRow)fRow.hidden=true;
  const promptTxt=buildAiPrompt(aiScope,$("#aiQ").value.trim());
- const models=["gemini-3.5-flash-lite","gemini-3.0-flash","gemini-2.5-flash-lite"];
+ renderAiThread("⏳ 正在用免費額度（gemini-3.5-flash-lite）精準檢查…");
  try{
-  let r=null,j={};
-  for(const m of models){
-   const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(st.aikey.trim())}`;
-   r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:promptTxt}]}]})});
-   j=await r.json().catch(()=>({}));
-   if(r.status!==404)break;
-  }
-  if(r.status===429){out.innerHTML=`<p>⚠️ 免費額度已達目前上限（不會產生任何費用）。請稍後再試，或點「📋 一鍵複製」直接貼到 Gemini／ChatGPT App！</p>`}
-  else if(!r.ok){out.innerHTML=`<p>⚠️ 呼叫失敗（${r.status}）：${esc((j.error&&j.error.message)||"請確認免費 API Key 是否正確")}</p>`}
+  const nextContents=[{role:"user",parts:[{text:promptTxt}]}];
+  const res=await callGemini(nextContents);
+  if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
-   const ans=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts?j.candidates[0].content.parts.map(p=>p.text||"").join(""):"";
-   out.innerHTML=ans?renderMd(ans):`<p>未收到回應，請稍後再試。</p>`;
+   aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
+   aiDisplay=[{role:"model",text:res.ans}];
+   renderAiThread();
+   if(fRow)fRow.hidden=false;
   }
- }catch(e){out.innerHTML=`<p>⚠️ 連線失敗，請檢查網路或改用「📋 一鍵複製」。</p>`}
- finally{btn.disabled=false;btn.textContent="✨ APP 內免費 AI 健檢"}
+ }catch(e){aiDisplay.push({role:"model",text:"⚠️ 連線失敗，請檢查網路或改用「📋 一鍵複製」。"});renderAiThread()}
+ finally{btn.disabled=false;btn.textContent="✨ 重新健檢"}
 });
+async function sendAiFollow(){
+ if(!auth||!st.aikey||!st.aikey.trim()||!aiHist.length)return;
+ const inp=$("#aiFollowIn"),btn=$("#aiFollowBtn");
+ const q=inp.value.trim();if(!q)return;
+ if(!navigator.onLine){showToast("📴 目前離線，無法繼續追問");return}
+ inp.value="";inp.disabled=true;btn.disabled=true;btn.textContent="思考中…";
+ aiDisplay.push({role:"user",text:q});
+ renderAiThread("⏳ AI 正在思考回覆…");
+ try{
+  const nextContents=[...aiHist,{role:"user",parts:[{text:q}]}];
+  const res=await callGemini(nextContents);
+  if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
+  else{
+   aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
+   aiDisplay.push({role:"model",text:res.ans});
+   renderAiThread();
+  }
+ }catch(e){aiDisplay.push({role:"model",text:"⚠️ 連線失敗，請稍後再試。"});renderAiThread()}
+ finally{inp.disabled=false;btn.disabled=false;btn.textContent="追問";inp.focus()}
+}
+if($("#aiFollowBtn"))$("#aiFollowBtn").addEventListener("click",sendAiFollow);
+if($("#aiFollowIn"))$("#aiFollowIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendAiFollow()}});
 
 /* ===== 全手冊快速搜尋 ===== */
 function runSearch(q){
@@ -1038,7 +1082,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=33","./app.js?v=33","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=34","./app.js?v=34","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1120,7 +1164,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=33").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=34").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
