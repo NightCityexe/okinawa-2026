@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=40;
-const OFFLINE_CACHE="okinawa-guide-v40";
+const APP_VER=41;
+const OFFLINE_CACHE="okinawa-guide-v41";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -1023,7 +1023,8 @@ function renderAiThread(loadingMsg){
    const med=(m.files&&m.files.length)?`<div class="ai-q-media">`+m.files.map(f=>f.kind==="video"?`<video src="${f.data}" muted playsinline controls></video>`:`<img src="${f.data}" alt="附圖">`).join("")+`</div>`:"";
    return `<div class="ai-q-bubble">🙋 ${esc(m.text)}${med}</div>`;
   }
-  return `<div class="ai-a-block">${renderMd(m.text)}</div>`;
+  const srcs=(m.srcs&&m.srcs.length)?`<div class="ai-src"><span>🔎 查證來源：</span>`+m.srcs.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title||host(s.url))} ↗</a>`).join("")+(m.model?`<span style="margin-left:auto">⚡ ${esc(m.model)}</span>`:"")+`</div>`:(m.model?`<div class="ai-src"><span>⚡ ${esc(m.model)}</span></div>`:"");
+  return `<div class="ai-a-block">${renderMd(m.text)}${srcs}</div>`;
  }).join("");
  if(loadingMsg)html+=`<p class="muted" style="margin-top:8px">${esc(loadingMsg)}</p>`;
  out.innerHTML=html;
@@ -1041,8 +1042,8 @@ function makeParts(text,files){
  return parts;
 }
 async function callGemini(contents){
- const models=["gemini-3.5-flash-lite","gemini-3.0-flash","gemini-2.5-flash-lite"];
- let r=null,j={};
+ const models=["gemini-3.5-flash","gemini-3.0-flash","gemini-2.5-pro","gemini-3.5-flash-lite"];
+ let r=null,j={},usedModel="";
  for(const m of models){
   const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(st.aikey.trim())}`;
   r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents,tools:[{google_search:{}}]})});
@@ -1051,12 +1052,17 @@ async function callGemini(contents){
    r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})});
    j=await r.json().catch(()=>({}));
   }
-  if(r.status!==404)break;
+  if(r.ok){usedModel=m;break}
+  if(r.status!==404&&r.status!==429&&r.status!==403)break;
  }
- if(r.status===429)return{err:"⚠️ 免費額度已達目前上限（不會產生任何費用）。請稍後再試，或點「📋 一鍵複製」貼到 Gemini／ChatGPT App！"};
- if(!r.ok)return{err:`⚠️ 呼叫失敗（${r.status}）：${(j.error&&j.error.message)||"請確認免費 API Key 是否正確"}`};
- const ans=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts?j.candidates[0].content.parts.map(p=>p.text||"").join(""):"";
- return{ans:ans||"未收到回應，請稍後再試。"};
+ if(r&&r.status===429)return{err:"⚠️ 免費額度已達目前上限（不會產生任何費用）。請稍後再試，或點「📋 一鍵複製」貼到 Gemini／ChatGPT App！"};
+ if(!r||!r.ok)return{err:`⚠️ 呼叫失敗（${r?r.status:"網路"}）：${(j.error&&j.error.message)||"請確認免費 API Key 是否正確"}`};
+ const cand=j.candidates&&j.candidates[0];
+ const ans=cand&&cand.content&&cand.content.parts?cand.content.parts.map(p=>p.text||"").join(""):"";
+ const chunks=(cand&&cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[];
+ const seen=new Set(),srcs=[];
+ chunks.forEach(c=>{const u=c&&c.web&&safeUrl(c.web.uri);if(u&&!seen.has(u)&&srcs.length<5){seen.add(u);srcs.push({url:u,title:(c.web.title||host(u)).slice(0,36)})}});
+ return{ans:ans||"未收到回應，請稍後再試。",srcs,model:usedModel};
 }
 document.querySelectorAll("#aiScopeSeg button").forEach(b=>b.addEventListener("click",()=>{
  aiScope=b.dataset.scope;syncAiScopeUI();
@@ -1075,14 +1081,14 @@ if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
  aiHist=[];aiDisplay=[];if(fWrap)fWrap.hidden=true;
  const promptTxt=buildAiPrompt(aiScope,qText);
  if(qText||filesSnap.length)aiDisplay.push({role:"user",text:qText||`（已附加 ${filesSnap.length} 個檔案）`,files:filesSnap});
- renderAiThread("⏳ 正在用免費額度（gemini-3.5-flash-lite）分析中…");
+ renderAiThread("⏳ 正在透過 Google 搜尋查證並分析中…");
  try{
   const nextContents=[{role:"user",parts:makeParts(promptTxt,filesSnap)}];
   const res=await callGemini(nextContents);
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
-   aiDisplay.push({role:"model",text:res.ans});
+   aiDisplay.push({role:"model",text:res.ans,srcs:res.srcs,model:res.model});
    aiInitFiles=[];renderAiMediaPrev("#aiImgPrev",aiInitFiles);
    renderAiThread();updateAiFab();
    if(fWrap)fWrap.hidden=false;
@@ -1099,14 +1105,14 @@ async function sendAiFollow(){
  inp.value="";aiFollowFiles=[];renderAiMediaPrev("#aiFollowImgPrev",aiFollowFiles);
  inp.disabled=true;btn.disabled=true;btn.textContent="思考中…";
  aiDisplay.push({role:"user",text:q||`（附檔追問 ${filesSnap.length} 個）`,files:filesSnap});
- renderAiThread("⏳ AI 正在思考回覆…");
+ renderAiThread("⏳ AI 正在查證並思考回覆…");
  try{
   const nextContents=[...aiHist,{role:"user",parts:makeParts(q||"請幫我看附加的圖片／影片並回答重點。",filesSnap)}];
   const res=await callGemini(nextContents);
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
-   aiDisplay.push({role:"model",text:res.ans});
+   aiDisplay.push({role:"model",text:res.ans,srcs:res.srcs,model:res.model});
    renderAiThread();updateAiFab();
   }
  }catch(e){aiDisplay.push({role:"model",text:"⚠️ 連線失敗，請稍後再試。"});renderAiThread()}
@@ -1156,7 +1162,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=40","./app.js?v=40","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=41","./app.js?v=41","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1238,7 +1244,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=40").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=41").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
