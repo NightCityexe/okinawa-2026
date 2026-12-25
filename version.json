@@ -1,6 +1,14 @@
 {
-  "v": 41,
+  "v": 43,
   "log": [
+    {
+      "v": 43,
+      "notes": "AI 助手升級為 8 模型免費接力鏈：加入 gemini-4-hydrogen、gemini-helium 與 gemini-2.5-flash-lite（前 100 次／天全主力模型，總計 1,120 次／天免費）"
+    },
+    {
+      "v": 42,
+      "notes": "依帳號免費配額精準排定最強模型鏈：gemini-3.8-flash → 3.6-flash → 3-flash → 3.5-flash-lite → 3.1-flash-lite（每日合計 1,060 次免費）"
+    },
     {
       "v": 41,
       "notes": "AI 助手優先啟用高階免費模型（自動降級保底）並於回覆底部顯示「🔎 Google 查證來源連結」"
