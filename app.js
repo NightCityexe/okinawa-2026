@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=46;
-const OFFLINE_CACHE="okinawa-guide-v46";
+const APP_VER=48;
+const OFFLINE_CACHE="okinawa-guide-v48";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -1018,7 +1018,7 @@ function openAiDlg(stopId,resume=false){
 if($("#aiFab"))$("#aiFab").addEventListener("click",()=>openAiDlg(null,true));
 if($("#aiMinBtn"))$("#aiMinBtn").addEventListener("click",()=>{$("#aiDlg").close();updateAiFab()});
 if($("#aiResetBtn"))$("#aiResetBtn").addEventListener("click",()=>{resetAiChat();aiStopId=null;aiScope="day";syncAiScopeUI();showToast("已開啟新對話")});
-function renderAiThread(loadingMsg){
+function renderAiThread(loadingMsg,streamText,streamModel){
  const out=$("#aiOut");if(!out)return;
  out.hidden=false;
  let html=aiDisplay.map(m=>{
@@ -1029,7 +1029,8 @@ function renderAiThread(loadingMsg){
   const srcs=(m.srcs&&m.srcs.length)?`<div class="ai-src"><span>🔎 查證來源：</span>`+m.srcs.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title||host(s.url))} ↗</a>`).join("")+(m.model?`<span style="margin-left:auto">⚡ ${esc(m.model)}</span>`:"")+`</div>`:(m.model?`<div class="ai-src"><span>⚡ ${esc(m.model)}</span></div>`:"");
   return `<div class="ai-a-block">${renderMd(m.text)}${srcs}</div>`;
  }).join("");
- if(loadingMsg)html+=`<p class="muted" style="margin-top:8px">${esc(loadingMsg)}</p>`;
+ if(streamText)html+=`<div class="ai-a-block">${renderMd(streamText)}<div class="ai-src"><span>⚡ ${esc(streamModel||"")} 輸出中…</span></div></div>`;
+ else if(loadingMsg)html+=`<p class="muted" style="margin-top:8px">${esc(loadingMsg)}</p>`;
  out.innerHTML=html;
  out.scrollTop=out.scrollHeight;
 }
@@ -1097,7 +1098,7 @@ async function discoverGeminiModels(silent=false){
  }
 }
 if($("#aiModelRefresh"))$("#aiModelRefresh").addEventListener("click",()=>discoverGeminiModels(false));
-async function callGemini(contents,onStatus){
+async function callGemini(contents,onStatus,onStream){
  const picked=($("#aiModelSel")&&$("#aiModelSel").value)||"auto";
  const baseIds=AI_MODELS_BASE.map(m=>m.id);
  const extraIds=aiExtraModels.map(m=>m.id);
@@ -1109,58 +1110,99 @@ async function callGemini(contents,onStatus){
  }
  if(aiAbort){try{aiAbort.abort()}catch(e){}}
  const userCtrl=new AbortController();aiAbort=userCtrl;
- const fetchWithTimeout=async(url,body,ms=35000)=>{
+ const fetchStream=async(url,body,ms=90000)=>{
   const tc=new AbortController();
   const onUserAbort=()=>tc.abort();
   userCtrl.signal.addEventListener("abort",onUserAbort,{once:true});
-  const tid=setTimeout(()=>tc.abort(),ms);
-  try{return await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:tc.signal})}
-  finally{clearTimeout(tid);userCtrl.signal.removeEventListener("abort",onUserAbort)}
+  let tid=setTimeout(()=>tc.abort(),ms);
+  const bump=()=>{clearTimeout(tid);tid=setTimeout(()=>tc.abort(),ms)};
+  try{
+   const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:tc.signal});
+   bump();
+   return{res,tc,bump,cleanup:()=>{clearTimeout(tid);userCtrl.signal.removeEventListener("abort",onUserAbort)}};
+  }catch(e){clearTimeout(tid);userCtrl.signal.removeEventListener("abort",onUserAbort);throw e}
  };
- let r=null,j={},usedModel="",all404=true,saw429=false,tried=[],retryNoSearch=[];
+ let lastRes=null,lastErr="",all404=true,saw429=false,tried=[],retryNoSearch=[],result=null,timedOutModel="";
  const tryList=async(list,useSearch)=>{
   for(const m of list){
    if(userCtrl.signal.aborted)return false;
-   if(onStatus)onStatus(`⏳ 正在由 ${m} 思考${useSearch?"（含 Google 查證）":""}…（點上方「🔄 新對話」可取消）`);
-   const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(st.aikey.trim())}`;
-   const body=useSearch?{contents,tools:[{google_search:{}}]}:{contents};
+   if(onStatus)onStatus(`⏳ 正在由 ${m} 思考${useSearch?"（含 Google 查證）":""}…（點「🔄 新對話」可取消）`);
+   const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse&key=${encodeURIComponent(st.aikey.trim())}`;
+   let conn=null;
    try{
-    r=await fetchWithTimeout(url,body,35000);
-    j=await r.json().catch(()=>({}));
-    const em=(j.error&&j.error.message)||"";
-    if(useSearch&&(r.status===400||r.status===403||(r.status===429&&/search|ground|tool|billing/i.test(em)))){
+    conn=await fetchStream(url,useSearch?{contents,tools:[{google_search:{}}]}:{contents},90000);
+    if(useSearch&&(conn.res.status===400||conn.res.status===403)){
+     conn.cleanup();
      if(onStatus)onStatus(`⏳ ${m} 改以純文字模式分析中…`);
-     r=await fetchWithTimeout(url,{contents},35000);
-     j=await r.json().catch(()=>({}));
+     conn=await fetchStream(url,{contents},90000);
     }
+    lastRes=conn.res;
+    if(!conn.res.ok){
+     const j=await conn.res.json().catch(()=>({}));
+     lastErr=(j.error&&j.error.message)||"";
+     conn.cleanup();
+     if(conn.res.status!==404)all404=false;
+     if(conn.res.status===429){saw429=true;if(useSearch&&/search|ground|tool|billing/i.test(lastErr))retryNoSearch.push(m)}
+     tried.push(`${m}(${conn.res.status})`);
+     if(conn.res.status!==404&&conn.res.status!==429&&conn.res.status!==403&&conn.res.status!==503)return false;
+     continue;
+    }
+    all404=false;
+    const reader=conn.res.body&&conn.res.body.getReader?conn.res.body.getReader():null;
+    const dec=new TextDecoder();
+    let buf="",ans="",seen=new Set(),srcs=[],lastPaint=0;
+    const handleLine=line=>{
+     if(!line.startsWith("data:"))return;
+     const p=line.slice(5).trim();if(!p||p==="[DONE]")return;
+     let obj;try{obj=JSON.parse(p)}catch(e){return}
+     const cand=obj.candidates&&obj.candidates[0];if(!cand)return;
+     let gotThought=false;
+     (cand.content&&cand.content.parts||[]).forEach(pt=>{
+      if(pt.thought)gotThought=true;
+      else if(pt.text)ans+=pt.text;
+     });
+     const chunks=(cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[];
+     chunks.forEach(c=>{const u=c&&c.web&&safeUrl(c.web.uri);if(u&&!seen.has(u)&&srcs.length<5){seen.add(u);srcs.push({url:u,title:(c.web.title||host(u)).slice(0,36)})}});
+     const now=Date.now();
+     if(ans&&onStream&&now-lastPaint>80){lastPaint=now;onStream(ans,m)}
+     else if(!ans&&gotThought&&onStatus&&now-lastPaint>300){lastPaint=now;onStatus(`🧠 ${m} 正在深度推理中，馬上開始輸出…`)}
+    };
+    if(reader){
+     while(true){
+      const{done,value}=await reader.read();
+      if(done)break;
+      conn.bump();
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split(/\r?\n/);buf=lines.pop()||"";
+      lines.forEach(handleLine);
+     }
+     if(buf)handleLine(buf);
+    }else{
+     (await conn.res.text()).split(/\r?\n/).forEach(handleLine);
+    }
+    conn.cleanup();
+    result={ans:ans||"未收到回應，請稍後再試。",srcs,model:m};
+    return true;
    }catch(err){
+    if(conn)conn.cleanup();
     if(userCtrl.signal.aborted)return false;
-    all404=false;tried.push(`${m}(逾時)`);continue;
+    timedOutModel=m;return false;
    }
-   if(r.status!==404)all404=false;
-   if(r.status===429){saw429=true;if(useSearch)retryNoSearch.push(m)}
-   if(r.ok){usedModel=m;return true}
-   tried.push(`${m}(${r.status})`);
-   if(r.status!==404&&r.status!==429&&r.status!==403&&r.status!==503)return false;
   }
   return false;
  };
  try{
   let ok=await tryList(models,true);
-  if(!ok&&!userCtrl.signal.aborted&&retryNoSearch.length)ok=await tryList(retryNoSearch,false);
-  if(!ok&&!userCtrl.signal.aborted&&all404){
+  if(!ok&&!userCtrl.signal.aborted&&!timedOutModel&&retryNoSearch.length)ok=await tryList(retryNoSearch,false);
+  if(!ok&&!userCtrl.signal.aborted&&!timedOutModel&&all404){
    const fresh=(await discoverGeminiModels(true)).filter(id=>!models.includes(id));
    if(fresh.length)ok=await tryList(fresh,true);
   }
   if(userCtrl.signal.aborted)return{err:"🛑 已取消本次查詢。"};
-  if(!ok&&saw429)return{err:`⚠️ 免費額度暫時達上限（不會產生任何費用，已嘗試：${tried.slice(-3).join(" → ")}）。請稍候 1 分鐘再試，或點「📋 一鍵複製」貼到 Gemini／ChatGPT App！`};
-  if(!ok||!r||!r.ok)return{err:`⚠️ 呼叫失敗（${r?r.status:"逾時/網路"}｜${tried.slice(-3).join(" → ")}）：${(j.error&&j.error.message)||"可改選較輕量的 Flash Lite 模型或稍後再試"}`};
-  const cand=j.candidates&&j.candidates[0];
-  const ans=cand&&cand.content&&cand.content.parts?cand.content.parts.map(p=>p.text||"").join(""):"";
-  const chunks=(cand&&cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[];
-  const seen=new Set(),srcs=[];
-  chunks.forEach(c=>{const u=c&&c.web&&safeUrl(c.web.uri);if(u&&!seen.has(u)&&srcs.length<5){seen.add(u);srcs.push({url:u,title:(c.web.title||host(u)).slice(0,36)})}});
-  return{ans:ans||"未收到回應，請稍後再試。",srcs,model:usedModel};
+  if(ok&&result)return result;
+  if(timedOutModel)return{err:`⚠️ ${timedOutModel} 思考超過 90 秒未回應，已停止以免浪費其他模型額度。可重試，或改選較快的「⚡ Gemini 3 Flash」／「🪶 Gemini 3.5 Flash Lite」。`};
+  if(saw429)return{err:`⚠️ 免費額度暫時達上限（不會產生任何費用，已嘗試：${tried.slice(-3).join(" → ")}）。請稍候 1 分鐘再試，或點「📋 一鍵複製」貼到 Gemini／ChatGPT App！`};
+  return{err:`⚠️ 呼叫失敗（${lastRes?lastRes.status:"網路"}｜${tried.slice(-3).join(" → ")}）：${lastErr||"請改選其他模型或稍後再試"}`};
  }finally{if(aiAbort===userCtrl)aiAbort=null}
 }
 document.querySelectorAll("#aiScopeSeg button").forEach(b=>b.addEventListener("click",()=>{
@@ -1183,7 +1225,7 @@ if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
  renderAiThread("⏳ 正在透過 Google 搜尋查證並分析中…");
  try{
   const nextContents=[{role:"user",parts:makeParts(promptTxt,filesSnap)}];
-  const res=await callGemini(nextContents,msg=>renderAiThread(msg));
+  const res=await callGemini(nextContents,msg=>renderAiThread(msg),(txt,m)=>renderAiThread("",txt,m));
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
@@ -1207,7 +1249,7 @@ async function sendAiFollow(){
  renderAiThread("⏳ AI 正在查證並思考回覆…");
  try{
   const nextContents=[...aiHist,{role:"user",parts:makeParts(q||"請幫我看附加的圖片／影片並回答重點。",filesSnap)}];
-  const res=await callGemini(nextContents,msg=>renderAiThread(msg));
+  const res=await callGemini(nextContents,msg=>renderAiThread(msg),(txt,m)=>renderAiThread("",txt,m));
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
@@ -1261,7 +1303,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=46","./app.js?v=46","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=48","./app.js?v=48","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1343,7 +1385,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=46").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=48").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
