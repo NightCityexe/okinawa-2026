@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=45;
-const OFFLINE_CACHE="okinawa-guide-v45";
+const APP_VER=46;
+const OFFLINE_CACHE="okinawa-guide-v46";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -990,7 +990,9 @@ function syncAiScopeUI(){
   else tg.hidden=true;
  }
 }
+let aiAbort=null;
 function resetAiChat(){
+ if(aiAbort){try{aiAbort.abort()}catch(e){}aiAbort=null}
  aiHist=[];aiDisplay=[];aiInitFiles=[];aiFollowFiles=[];
  renderAiMediaPrev("#aiImgPrev",aiInitFiles);renderAiMediaPrev("#aiFollowImgPrev",aiFollowFiles);
  if($("#aiOut")){$("#aiOut").hidden=true;$("#aiOut").innerHTML=""}
@@ -1095,7 +1097,7 @@ async function discoverGeminiModels(silent=false){
  }
 }
 if($("#aiModelRefresh"))$("#aiModelRefresh").addEventListener("click",()=>discoverGeminiModels(false));
-async function callGemini(contents){
+async function callGemini(contents,onStatus){
  const picked=($("#aiModelSel")&&$("#aiModelSel").value)||"auto";
  const baseIds=AI_MODELS_BASE.map(m=>m.id);
  const extraIds=aiExtraModels.map(m=>m.id);
@@ -1105,40 +1107,61 @@ async function callGemini(contents){
   const idx=baseIds.indexOf(picked);
   models=idx>=0?[...baseIds.slice(idx),...extraIds]:[picked,...baseIds];
  }
- let r=null,j={},usedModel="",all404=true,saw429=false,tried=[];
+ if(aiAbort){try{aiAbort.abort()}catch(e){}}
+ const userCtrl=new AbortController();aiAbort=userCtrl;
+ const fetchWithTimeout=async(url,body,ms=35000)=>{
+  const tc=new AbortController();
+  const onUserAbort=()=>tc.abort();
+  userCtrl.signal.addEventListener("abort",onUserAbort,{once:true});
+  const tid=setTimeout(()=>tc.abort(),ms);
+  try{return await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:tc.signal})}
+  finally{clearTimeout(tid);userCtrl.signal.removeEventListener("abort",onUserAbort)}
+ };
+ let r=null,j={},usedModel="",all404=true,saw429=false,tried=[],retryNoSearch=[];
  const tryList=async(list,useSearch)=>{
   for(const m of list){
+   if(userCtrl.signal.aborted)return false;
+   if(onStatus)onStatus(`⏳ 正在由 ${m} 思考${useSearch?"（含 Google 查證）":""}…（點上方「🔄 新對話」可取消）`);
    const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(st.aikey.trim())}`;
    const body=useSearch?{contents,tools:[{google_search:{}}]}:{contents};
-   r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-   j=await r.json().catch(()=>({}));
-   const em=(j.error&&j.error.message)||"";
-   if(useSearch&&(r.status===400||r.status===403||(r.status===429&&/search|ground|tool|billing/i.test(em)))){
-    r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})});
+   try{
+    r=await fetchWithTimeout(url,body,35000);
     j=await r.json().catch(()=>({}));
+    const em=(j.error&&j.error.message)||"";
+    if(useSearch&&(r.status===400||r.status===403||(r.status===429&&/search|ground|tool|billing/i.test(em)))){
+     if(onStatus)onStatus(`⏳ ${m} 改以純文字模式分析中…`);
+     r=await fetchWithTimeout(url,{contents},35000);
+     j=await r.json().catch(()=>({}));
+    }
+   }catch(err){
+    if(userCtrl.signal.aborted)return false;
+    all404=false;tried.push(`${m}(逾時)`);continue;
    }
    if(r.status!==404)all404=false;
-   if(r.status===429)saw429=true;
+   if(r.status===429){saw429=true;if(useSearch)retryNoSearch.push(m)}
    if(r.ok){usedModel=m;return true}
    tried.push(`${m}(${r.status})`);
    if(r.status!==404&&r.status!==429&&r.status!==403&&r.status!==503)return false;
   }
   return false;
  };
- let ok=await tryList(models,true);
- if(!ok&&saw429)ok=await tryList(models,false);
- if(!ok&&all404){
-  const fresh=(await discoverGeminiModels(true)).filter(id=>!models.includes(id));
-  if(fresh.length)ok=await tryList(fresh,true);
- }
- if(!ok&&saw429)return{err:`⚠️ 免費額度暫時達上限（不會產生任何費用，已嘗試：${tried.slice(-3).join(" → ")}）。請稍候 1 分鐘再試，或點「📋 一鍵複製」貼到 Gemini／ChatGPT App！`};
- if(!ok||!r||!r.ok)return{err:`⚠️ 呼叫失敗（${r?r.status:"網路"}｜${tried.slice(-3).join(" → ")}）：${(j.error&&j.error.message)||"請按上方「🔄 新模型」更新可用清單"}`};
- const cand=j.candidates&&j.candidates[0];
- const ans=cand&&cand.content&&cand.content.parts?cand.content.parts.map(p=>p.text||"").join(""):"";
- const chunks=(cand&&cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[];
- const seen=new Set(),srcs=[];
- chunks.forEach(c=>{const u=c&&c.web&&safeUrl(c.web.uri);if(u&&!seen.has(u)&&srcs.length<5){seen.add(u);srcs.push({url:u,title:(c.web.title||host(u)).slice(0,36)})}});
- return{ans:ans||"未收到回應，請稍後再試。",srcs,model:usedModel};
+ try{
+  let ok=await tryList(models,true);
+  if(!ok&&!userCtrl.signal.aborted&&retryNoSearch.length)ok=await tryList(retryNoSearch,false);
+  if(!ok&&!userCtrl.signal.aborted&&all404){
+   const fresh=(await discoverGeminiModels(true)).filter(id=>!models.includes(id));
+   if(fresh.length)ok=await tryList(fresh,true);
+  }
+  if(userCtrl.signal.aborted)return{err:"🛑 已取消本次查詢。"};
+  if(!ok&&saw429)return{err:`⚠️ 免費額度暫時達上限（不會產生任何費用，已嘗試：${tried.slice(-3).join(" → ")}）。請稍候 1 分鐘再試，或點「📋 一鍵複製」貼到 Gemini／ChatGPT App！`};
+  if(!ok||!r||!r.ok)return{err:`⚠️ 呼叫失敗（${r?r.status:"逾時/網路"}｜${tried.slice(-3).join(" → ")}）：${(j.error&&j.error.message)||"可改選較輕量的 Flash Lite 模型或稍後再試"}`};
+  const cand=j.candidates&&j.candidates[0];
+  const ans=cand&&cand.content&&cand.content.parts?cand.content.parts.map(p=>p.text||"").join(""):"";
+  const chunks=(cand&&cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[];
+  const seen=new Set(),srcs=[];
+  chunks.forEach(c=>{const u=c&&c.web&&safeUrl(c.web.uri);if(u&&!seen.has(u)&&srcs.length<5){seen.add(u);srcs.push({url:u,title:(c.web.title||host(u)).slice(0,36)})}});
+  return{ans:ans||"未收到回應，請稍後再試。",srcs,model:usedModel};
+ }finally{if(aiAbort===userCtrl)aiAbort=null}
 }
 document.querySelectorAll("#aiScopeSeg button").forEach(b=>b.addEventListener("click",()=>{
  aiScope=b.dataset.scope;syncAiScopeUI();
@@ -1160,7 +1183,7 @@ if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
  renderAiThread("⏳ 正在透過 Google 搜尋查證並分析中…");
  try{
   const nextContents=[{role:"user",parts:makeParts(promptTxt,filesSnap)}];
-  const res=await callGemini(nextContents);
+  const res=await callGemini(nextContents,msg=>renderAiThread(msg));
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
@@ -1184,7 +1207,7 @@ async function sendAiFollow(){
  renderAiThread("⏳ AI 正在查證並思考回覆…");
  try{
   const nextContents=[...aiHist,{role:"user",parts:makeParts(q||"請幫我看附加的圖片／影片並回答重點。",filesSnap)}];
-  const res=await callGemini(nextContents);
+  const res=await callGemini(nextContents,msg=>renderAiThread(msg));
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
@@ -1238,7 +1261,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=45","./app.js?v=45","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=46","./app.js?v=46","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1320,7 +1343,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=45").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=46").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
