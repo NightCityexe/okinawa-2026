@@ -1479,6 +1479,14 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
       <button type="button" class="btn danger sm" id="aiKeyClear">清除</button>
     </div>
     <div class="muted" id="aiKeyStat" style="margin-top:6px;font-size:.8rem"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+    <p class="muted" style="margin:0 0 8px"><b>🌐 選填：Tavily 免費即時聯網搜尋 Key</b>（<a href="https://app.tavily.com/home" target="_blank" rel="noopener noreferrer">免費領取 ↗</a>，免綁卡・每月免費 1,000 次）。填寫後 AI 提問與追問前會<b>自動上網查證最新公休、班次與距離</b>並附來源網址。</p>
+    <div class="inline">
+      <input id="tavilyKeyInput" type="password" placeholder="貼上 tvly-dev-... 免費 Tavily Key" autocomplete="off">
+      <button type="button" class="btn sm" id="tavilyKeySave">儲存</button>
+      <button type="button" class="btn danger sm" id="tavilyKeyClear">清除</button>
+    </div>
+    <div class="muted" id="tavilyKeyStat" style="margin-top:6px;font-size:.8rem"></div>
   </div>
 
   <div class="card" id="offlineCard">
@@ -1653,6 +1661,7 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
   <div class="ai-target" id="aiTarget" hidden></div>
   <div class="inline" id="aiModelRow" hidden>
     <select id="aiModelSel" aria-label="選擇 AI 模型" style="flex:1;min-width:0;padding:7px 10px;font-size:.82rem"></select>
+    <button type="button" class="btn sm" id="aiWebBtn" title="切換 Tavily 即時聯網查證" hidden>🌐 聯網</button>
     <button type="button" class="btn ghost sm" id="aiThinkBtn" title="切換思考深度（一般 MEDIUM／深度 HIGH）">⚡ 一般</button>
     <button type="button" class="btn ghost sm" id="aiModelRefresh" title="從 Google 即時檢查最新可用模型（不扣額度）">🔄 新模型</button>
   </div>
@@ -1687,7 +1696,7 @@ html[data-theme="dark"] .sum .box.hi{background:linear-gradient(145deg,rgba(56,1
 <div id="printSheet" aria-hidden="true"></div>
 
 <footer>資料來源：沖繩四天三夜行程_v4.xlsx（v42，Yahoo!乗換案内）。「待確認」項目請出發前再查。</footer>
-<script src="data.js?v=51"></script>
-<script src="app.js?v=51"></script>
+<script src="data.js?v=52"></script>
+<script src="app.js?v=52"></script>
 </body>
 </html>

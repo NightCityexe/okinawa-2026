@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=51;
-const OFFLINE_CACHE="okinawa-guide-v51";
+const APP_VER=52;
+const OFFLINE_CACHE="okinawa-guide-v52";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -105,10 +105,10 @@ function authErr(r,e){
 async function put(path,val){if(!auth)return;try{const r=await fbFetch(`trips/${FB_CODE}/${path}`,{method:"PUT",body:JSON.stringify(val)});if(!r.ok){if(!authErr(r))setSync(false,"同步失敗，資料先存在本機，連線恢復後會再同步");return}setSync(true)}catch(e){if(!authErr(null,e))setSync(false,"同步失敗，資料先存在本機，連線恢復後會再同步")}}
 const newer=(a,b)=>!b||(a&&(a.u||0)>(b.u||0));
 function merge(r){if(!r)return;COLS.forEach(k=>{const rk=r[k]||{};Object.keys(rk).forEach(id=>{if(newer(rk[id],st[k][id]))st[k][id]=rk[id]})});
- if(r.info&&newer(r.info,st.info))st.info=r.info;if(r.people)st.people=r.people;if(r.rate!=null)st.rate=r.rate;if(r.aikey!=null)st.aikey=r.aikey}
+ if(r.info&&newer(r.info,st.info))st.info=r.info;if(r.people)st.people=r.people;if(r.rate!=null)st.rate=r.rate;if(r.aikey!=null)st.aikey=r.aikey;if(r.tavilykey!=null)st.tavilykey=r.tavilykey}
 async function pull(){if(!auth)return false;try{const r=await fbFetch(`trips/${FB_CODE}`);if(!r.ok){if(!authErr(r))setSync(false,"目前無法連線雲端，先使用本機資料");return false}merge(await r.json());save();renderAll();setSync(true);return true}catch(e){if(!authErr(null,e))setSync(false,"目前無法連線雲端，先使用本機資料");return false}}
 async function pushAll(){if(!auth)return false;try{const g=await fbFetch(`trips/${FB_CODE}`);if(!g.ok){if(!authErr(g))setSync(false,"讀取雲端失敗，請稍後再試");return false}merge(await g.json());save();
- const p={people:st.people,rate:st.rate,info:st.info,aikey:st.aikey||""};COLS.forEach(k=>p[k]=st[k]);
+ const p={people:st.people,rate:st.rate,info:st.info,aikey:st.aikey||"",tavilykey:st.tavilykey||""};COLS.forEach(k=>p[k]=st[k]);
  const r=await fbFetch(`trips/${FB_CODE}`,{method:"PATCH",body:JSON.stringify(p)});if(!r.ok){if(!authErr(r))setSync(false,"上傳失敗，請檢查網路連線");return false}setSync(true);return true}catch(e){if(!authErr(null,e))setSync(false,"上傳失敗，請檢查網路連線");return false}}
 function renderAuthUI(){const on=!!auth;
  $("#authEmail").disabled=on;$("#authPass").disabled=on;if(on)$("#authEmail").value=auth.email||"";
@@ -930,7 +930,20 @@ function renderAiKeyUI(){
  const has=!!(st.aikey&&st.aikey.trim());
  if($("#aiKeyInput")&&document.activeElement!==$("#aiKeyInput"))$("#aiKeyInput").value=has?st.aikey:"";
  if($("#aiKeyStat"))$("#aiKeyStat").textContent=has?"✅ 已設定免費 Gemini Key（已同步至私人雲端，可直接於行程頁使用 AI 健檢）":"尚未設定 Key（未設定時仍可使用「📋 一鍵複製問 AI」）";
+ const hasTv=!!(st.tavilykey&&st.tavilykey.trim());
+ if($("#tavilyKeyInput")&&document.activeElement!==$("#tavilyKeyInput"))$("#tavilyKeyInput").value=hasTv?st.tavilykey:"";
+ if($("#tavilyKeyStat"))$("#tavilyKeyStat").textContent=hasTv?"✅ 已啟用 Tavily 免費即時聯網搜尋（已同步至私人雲端，AI 會自動上網查證）":"尚未設定（選填；填寫後 AI 提問可即時聯網查最新營業與班次）";
 }
+if($("#tavilyKeySave"))$("#tavilyKeySave").addEventListener("click",()=>{
+ if(!auth)return;
+ const k=$("#tavilyKeyInput").value.trim();
+ if(!k||k.length<12){$("#tavilyKeyStat").textContent="請貼上有效的 Tavily Key（tvly-...）";return}
+ st.tavilykey=k;save();put("tavilykey",k);renderAiKeyUI();showToast("已儲存 Tavily 免費聯網搜尋 Key ✓");
+});
+if($("#tavilyKeyClear"))$("#tavilyKeyClear").addEventListener("click",()=>{
+ if(!auth)return;
+ st.tavilykey="";save();put("tavilykey","");if($("#tavilyKeyInput"))$("#tavilyKeyInput").value="";renderAiKeyUI();showToast("已清除 Tavily Key");
+});
 if($("#aiKeySave"))$("#aiKeySave").addEventListener("click",()=>{
  if(!auth)return;
  const k=$("#aiKeyInput").value.trim();
@@ -1034,9 +1047,11 @@ function openAiDlg(stopId,resume=false){
  }
  syncAiScopeUI();
  const hasB=!!(auth&&st.aikey&&st.aikey.trim());
+ const hasWeb=!!(auth&&st.tavilykey&&st.tavilykey.trim());
  if($("#aiRunBtn"))$("#aiRunBtn").hidden=!hasB;
  if($("#aiModelRow"))$("#aiModelRow").hidden=!hasB;
- if($("#aiHint"))$("#aiHint").textContent=hasB?"✅ 已自動整合 APP 真實氣象／體感／日落／航班／飯店與備案｜📡 免費 API 為未聯網推理，查最新公休／班次可用「📋 一鍵複製」問 Gemini App。":(auth?"💡 尚未填寫免費 Key：可用「📋 一鍵複製」；或至「共編」填未綁卡免費 Key 啟用 APP 內直問。":"💡 未登入白名單僅提供「📋 一鍵複製」；登入白名單並設免費 Key 即可直接問。");
+ if($("#aiWebBtn")){$("#aiWebBtn").hidden=!hasWeb;syncAiWebBtn()}
+ if($("#aiHint"))$("#aiHint").textContent=hasB?(hasWeb?"🌐 已啟用 Tavily 即時聯網查證＋APP 真實氣象／體感／日落／航班／飯店與備案！":"✅ 已自動整合 APP 真實氣象／體感／日落／航班／飯店與備案｜📡 免費 API 為未聯網推理，可於「共編」選填 Tavily 免費 Key 開啟即時聯網。"):(auth?"💡 尚未填寫免費 Key：可用「📋 一鍵複製」；或至「共編」填未綁卡免費 Key 啟用 APP 內直問。":"💡 未登入白名單僅提供「📋 一鍵複製」；登入白名單並設免費 Key 即可直接問。");
  $("#aiDlg").showModal();
 }
 if($("#aiFab"))$("#aiFab").addEventListener("click",()=>openAiDlg(null,true));
@@ -1050,7 +1065,7 @@ function renderAiThread(loadingMsg,streamText,streamModel){
    const med=(m.files&&m.files.length)?`<div class="ai-q-media">`+m.files.map(f=>f.kind==="video"?`<video src="${f.data}" muted playsinline controls></video>`:`<img src="${f.data}" alt="附圖">`).join("")+`</div>`:"";
    return `<div class="ai-q-bubble">🙋 ${esc(m.text)}${med}</div>`;
   }
-  const srcs=(m.srcs&&m.srcs.length)?`<div class="ai-src"><span>🔎 Google 聯網查證：</span>`+m.srcs.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title||host(s.url))} ↗</a>`).join("")+(m.model?`<span style="margin-left:auto">⚡ ${esc(m.model)}</span>`:"")+`</div>`:(m.model?`<div class="ai-src"><span>📡 未聯網推理（含 APP 氣象）</span><span style="margin-left:auto">⚡ ${esc(m.model)}</span></div>`:"");
+  const srcs=(m.srcs&&m.srcs.length)?`<div class="ai-src"><span>🔎 即時聯網查證：</span>`+m.srcs.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title||host(s.url))} ↗</a>`).join("")+(m.model?`<span style="margin-left:auto">⚡ ${esc(m.model)}</span>`:"")+`</div>`:(m.model?`<div class="ai-src"><span>📡 未聯網推理（含 APP 氣象）</span><span style="margin-left:auto">⚡ ${esc(m.model)}</span></div>`:"");
   return `<div class="ai-a-block">${renderMd(m.text)}${srcs}</div>`;
  }).join("");
  if(streamText)html+=`<div class="ai-a-block">${renderMd(streamText)}<div class="ai-src"><span>⚡ ${esc(streamModel||"")} 輸出中…</span></div></div>`;
@@ -1081,7 +1096,42 @@ const AI_MODELS_BASE=[
 const AI_MODEL_KEY=KEY+"_aimodel";
 const AI_EXTRA_KEY=KEY+"_aiextra";
 const AI_THINK_KEY=KEY+"_aithink";
+const AI_WEB_KEY=KEY+"_aiweb";
 let aiThinkLevel=(localStorage.getItem(AI_THINK_KEY)==="HIGH")?"HIGH":"MEDIUM";
+let aiWebOn=localStorage.getItem(AI_WEB_KEY)!=="0";
+function syncAiWebBtn(){
+ const b=$("#aiWebBtn");if(!b)return;
+ b.textContent=aiWebOn?"🌐 聯網":"📡 離線";
+ b.classList.toggle("ghost",!aiWebOn);
+}
+if($("#aiWebBtn"))$("#aiWebBtn").addEventListener("click",()=>{
+ aiWebOn=!aiWebOn;try{localStorage.setItem(AI_WEB_KEY,aiWebOn?"1":"0")}catch(e){}
+ syncAiWebBtn();
+ showToast(aiWebOn?"🌐 已開啟 Tavily 即時聯網查證":"📡 已暫停聯網（不消耗搜尋額度）");
+});
+async function tavilySearch(query){
+ if(!auth||!st.tavilykey||!st.tavilykey.trim()||!navigator.onLine||!aiWebOn||!query)return{text:"",srcs:[]};
+ try{
+  const r=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({api_key:st.tavilykey.trim(),query:query.slice(0,380),search_depth:"basic",max_results:5,include_answer:false})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!Array.isArray(j.results))return{text:"",srcs:[]};
+  const srcs=[],lines=[];
+  j.results.forEach((it,i)=>{
+   const u=safeUrl(it.url);if(!u)return;
+   srcs.push({url:u,title:(it.title||host(u)).slice(0,36)});
+   lines.push(`[${i+1}] ${it.title||""} (${u})\n${(it.content||"").slice(0,360)}`);
+  });
+  return{text:lines.length?`\n\n【🌐 即時網路查證結果（請優先以此最新事實為準，勿再寫待確認）】\n${lines.join("\n\n")}`:"",srcs};
+ }catch(e){return{text:"",srcs:[]}}
+}
+function buildSearchQuery(scope,q){
+ const base="日本沖繩 那霸 2026";
+ if(q)return `${base} ${q}`;
+ if(scope==="stop"&&aiStopId&&st.itin[aiStopId])return `${base} ${st.itin[aiStopId].title} 營業時間 公休 交通 注意事項`;
+ const d=DAYS[cur];
+ const names=live("itin").filter(x=>x.day===d.id&&!x.backup).slice(0,3).map(x=>x.title).join(" ");
+ return `${base} ${d.theme} ${names} 營業時間 公休 交通`;
+}
 function syncAiThinkBtn(){
  const b=$("#aiThinkBtn");if(!b)return;
  const hi=aiThinkLevel==="HIGH";
@@ -1269,16 +1319,22 @@ if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
  const qText=$("#aiQ").value.trim(),filesSnap=[...aiInitFiles];
  aiHist=[];aiDisplay=[];if(fWrap)fWrap.hidden=true;
  if(qText||filesSnap.length)aiDisplay.push({role:"user",text:qText||`（已附加 ${filesSnap.length} 個檔案）`,files:filesSnap});
- renderAiThread("🌤️ 正在同步各日氣象預報並準備提問…");
+ renderAiThread("🌤️ 正在同步各日氣象預報…");
  if(navigator.onLine)await Promise.all(DAYS.map(d=>loadWeather(d.id,d.date).catch(()=>null)));
- const promptTxt=buildAiPrompt(aiScope,qText);
+ let webRes={text:"",srcs:[]};
+ if(auth&&st.tavilykey&&st.tavilykey.trim()&&aiWebOn&&navigator.onLine){
+  renderAiThread("🌐 正在透過 Tavily 即時上網查證最新資訊…");
+  webRes=await tavilySearch(buildSearchQuery(aiScope,qText));
+ }
+ const promptTxt=buildAiPrompt(aiScope,qText)+webRes.text;
  try{
   const nextContents=[{role:"user",parts:makeParts(promptTxt,filesSnap)}];
   const res=await callGemini(nextContents,msg=>renderAiThread(msg),(txt,m)=>renderAiThread("",txt,m));
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
+   const mergedSrcs=[...webRes.srcs,...(res.srcs||[])].filter((s,i,a)=>a.findIndex(x=>x.url===s.url)===i).slice(0,6);
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
-   aiDisplay.push({role:"model",text:res.ans,srcs:res.srcs,model:res.model});
+   aiDisplay.push({role:"model",text:res.ans,srcs:mergedSrcs,model:res.model});
    aiInitFiles=[];renderAiMediaPrev("#aiImgPrev",aiInitFiles);
    renderAiThread();updateAiFab();
    if(fWrap)fWrap.hidden=false;
@@ -1297,12 +1353,18 @@ async function sendAiFollow(){
  aiDisplay.push({role:"user",text:q||`（附檔追問 ${filesSnap.length} 個）`,files:filesSnap});
  renderAiThread("⏳ AI 正在查證並思考回覆…");
  try{
-  const nextContents=[...aiHist,{role:"user",parts:makeParts(q||"請幫我看附加的圖片／影片並回答重點。",filesSnap)}];
+  let webRes={text:"",srcs:[]};
+  if(q&&auth&&st.tavilykey&&st.tavilykey.trim()&&aiWebOn&&navigator.onLine){
+   renderAiThread("🌐 正在透過 Tavily 即時上網查證追問內容…");
+   webRes=await tavilySearch(`日本沖繩 ${q}`);
+  }
+  const nextContents=[...aiHist,{role:"user",parts:makeParts((q||"請幫我看附加的圖片／影片並回答重點。")+webRes.text,filesSnap)}];
   const res=await callGemini(nextContents,msg=>renderAiThread(msg),(txt,m)=>renderAiThread("",txt,m));
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
+   const mergedSrcs=[...webRes.srcs,...(res.srcs||[])].filter((s,i,a)=>a.findIndex(x=>x.url===s.url)===i).slice(0,6);
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
-   aiDisplay.push({role:"model",text:res.ans,srcs:res.srcs,model:res.model});
+   aiDisplay.push({role:"model",text:res.ans,srcs:mergedSrcs,model:res.model});
    renderAiThread();updateAiFab();
   }
  }catch(e){aiDisplay.push({role:"model",text:"⚠️ 連線失敗，請稍後再試。"});renderAiThread()}
@@ -1352,7 +1414,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=51","./app.js?v=51","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=52","./app.js?v=52","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1434,7 +1496,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=51").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=52").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
