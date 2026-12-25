@@ -6,8 +6,8 @@ const ICON=m=>/飛機/.test(m)?"✈️":/單軌/.test(m)?"🚝":/計程車/.test
 const COLS=["exp","pack","shop","itin","dayinfo","vjw","esim","esimimg","flightcodes","flights"];
 const KEY="okinawa2026_v2";
 const TRIP_YEAR=2026;
-const APP_VER=37;
-const OFFLINE_CACHE="okinawa-guide-v37";
+const APP_VER=39;
+const OFFLINE_CACHE="okinawa-guide-v39";
 
 /* ===== Toast 與 5 秒誤刪復原（Undo） ===== */
 let toastTimer=null,toastUndoFn=null;
@@ -245,7 +245,7 @@ if($("#themeToggle"))$("#themeToggle").addEventListener("click",()=>applyTheme(d
 
 /* ===== 分頁 ===== */
 const goPage=id=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));
- document.querySelectorAll("section.page").forEach(p=>p.classList.toggle("active",p.id===id));window.scrollTo({top:0})};
+ document.querySelectorAll("section.page").forEach(p=>p.classList.toggle("active",p.id===id));document.body.classList.toggle("on-p2",id==="p2");window.scrollTo({top:0})};
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>goPage(b.dataset.page)));
 if($("#syncChip"))$("#syncChip").addEventListener("click",()=>goPage("p5"));
 
@@ -889,7 +889,7 @@ $("#exportBtn").addEventListener("click",()=>{const a=document.createElement("a"
 $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));save();await pushAll();renderAll();alert("匯入完成")}catch(x){alert("檔案格式不正確")}e.target.value=""});
 
 /* ===== AI 行程防踩雷健檢（A 一鍵複製 ＋ B 白名單免費額度直問，支援單站／當天／全部） ===== */
-let aiScope="day",aiStopId=null,aiHist=[],aiDisplay=[],aiInitImg=null,aiFollowImg=null;
+let aiScope="day",aiStopId=null,aiHist=[],aiDisplay=[],aiInitFiles=[],aiFollowFiles=[];
 function renderMd(raw){
  const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/`([^`]+)`/g,"<code>$1</code>");
  const lines=String(raw||"").replace(/\r\n/g,"\n").split("\n");
@@ -950,23 +950,32 @@ function updateAiFab(){
  fab.classList.toggle("has-chat",active);
  fab.textContent=active?`🤖 繼續對話 (${Math.ceil(aiHist.length/2)})`:"🤖 AI 助手";
 }
-function renderAiImgPrev(boxId,dataUrl,onClear){
+function renderAiMediaPrev(boxId,arr){
  const box=$(boxId);if(!box)return;
- if(!dataUrl){box.hidden=true;box.innerHTML="";return}
+ if(!arr.length){box.hidden=true;box.innerHTML="";return}
  box.hidden=false;
- box.innerHTML=`<img src="${dataUrl}" alt="附圖預覽"><span style="flex:1">已附加圖片（已壓縮省額度）</span><button type="button" class="btn danger sm">移除</button>`;
- box.querySelector("button").addEventListener("click",onClear);
+ box.innerHTML=arr.map((it,i)=>`<div class="ai-chip">${it.kind==="video"?`<span>🎬 短片</span>`:`<img src="${it.data}" alt="附圖">`}<button type="button" data-amx="${i}" aria-label="移除">✕</button></div>`).join("");
+ box.querySelectorAll("[data-amx]").forEach(b=>b.addEventListener("click",()=>{arr.splice(+b.dataset.amx,1);renderAiMediaPrev(boxId,arr)}));
 }
-if($("#aiImgFile"))$("#aiImgFile").addEventListener("change",async e=>{
- const f=e.target.files[0];e.target.value="";if(!f)return;
- try{aiInitImg=await compress(f,0.78,1024);renderAiImgPrev("#aiImgPrev",aiInitImg,()=>{aiInitImg=null;renderAiImgPrev("#aiImgPrev",null)})}
- catch(err){showToast("圖片讀取失敗（HEIC 請轉 JPG）")}
-});
-if($("#aiFollowImgFile"))$("#aiFollowImgFile").addEventListener("change",async e=>{
- const f=e.target.files[0];e.target.value="";if(!f)return;
- try{aiFollowImg=await compress(f,0.78,1024);renderAiImgPrev("#aiFollowImgPrev",aiFollowImg,()=>{aiFollowImg=null;renderAiImgPrev("#aiFollowImgPrev",null)})}
- catch(err){showToast("圖片讀取失敗（HEIC 請轉 JPG）")}
-});
+async function readAiFiles(fileList,arr,boxId){
+ const fs=[...fileList];
+ for(const f of fs){
+  if(arr.length>=6){showToast("單次最多附加 6 個檔案");break}
+  if(f.type&&f.type.startsWith("video/")){
+   if(f.size>15*1024*1024){showToast("影片超過 15MB，建議拍 15 秒內短片或改截圖");continue}
+   try{
+    const data=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(f)});
+    arr.push({kind:"video",data,mime:f.type||"video/mp4"});
+   }catch(err){showToast("影片讀取失敗")}
+  }else{
+   try{const data=await compress(f,0.78,1024);arr.push({kind:"image",data,mime:"image/jpeg"})}
+   catch(err){showToast("圖片讀取失敗（HEIC 請轉 JPG）")}
+  }
+ }
+ renderAiMediaPrev(boxId,arr);
+}
+if($("#aiImgFile"))$("#aiImgFile").addEventListener("change",async e=>{const fs=e.target.files;await readAiFiles(fs,aiInitFiles,"#aiImgPrev");e.target.value=""});
+if($("#aiFollowImgFile"))$("#aiFollowImgFile").addEventListener("change",async e=>{const fs=e.target.files;await readAiFiles(fs,aiFollowFiles,"#aiFollowImgPrev");e.target.value=""});
 function syncAiScopeUI(){
  const hasStop=!!(aiStopId&&st.itin[aiStopId]);
  if($("#aiScopeStop"))$("#aiScopeStop").hidden=!hasStop;
@@ -979,8 +988,8 @@ function syncAiScopeUI(){
  }
 }
 function resetAiChat(){
- aiHist=[];aiDisplay=[];aiInitImg=null;aiFollowImg=null;
- renderAiImgPrev("#aiImgPrev",null);renderAiImgPrev("#aiFollowImgPrev",null);
+ aiHist=[];aiDisplay=[];aiInitFiles=[];aiFollowFiles=[];
+ renderAiMediaPrev("#aiImgPrev",aiInitFiles);renderAiMediaPrev("#aiFollowImgPrev",aiFollowFiles);
  if($("#aiOut")){$("#aiOut").hidden=true;$("#aiOut").innerHTML=""}
  if($("#aiFollowWrap"))$("#aiFollowWrap").hidden=true;
  if($("#aiFollowIn"))$("#aiFollowIn").value="";
@@ -1006,18 +1015,26 @@ if($("#aiResetBtn"))$("#aiResetBtn").addEventListener("click",()=>{resetAiChat()
 function renderAiThread(loadingMsg){
  const out=$("#aiOut");if(!out)return;
  out.hidden=false;
- let html=aiDisplay.map(m=>m.role==="user"?`<div class="ai-q-bubble">🙋 ${esc(m.text)}${m.img?`<img src="${m.img}" alt="提問附圖">`:""}</div>`:`<div class="ai-a-block">${renderMd(m.text)}</div>`).join("");
+ let html=aiDisplay.map(m=>{
+  if(m.role==="user"){
+   const med=(m.files&&m.files.length)?`<div class="ai-q-media">`+m.files.map(f=>f.kind==="video"?`<video src="${f.data}" muted playsinline controls></video>`:`<img src="${f.data}" alt="附圖">`).join("")+`</div>`:"";
+   return `<div class="ai-q-bubble">🙋 ${esc(m.text)}${med}</div>`;
+  }
+  return `<div class="ai-a-block">${renderMd(m.text)}</div>`;
+ }).join("");
  if(loadingMsg)html+=`<p class="muted" style="margin-top:8px">${esc(loadingMsg)}</p>`;
  out.innerHTML=html;
  out.scrollTop=out.scrollHeight;
 }
-function makeParts(text,dataUrl){
+function makeParts(text,files){
  const parts=[{text}];
- if(dataUrl&&dataUrl.includes(",")){
-  const [meta,b64]=dataUrl.split(",");
-  const mime=(/data:([^;]+)/.exec(meta)||[])[1]||"image/jpeg";
-  parts.push({inlineData:{mimeType:mime,data:b64}});
- }
+ (files||[]).forEach(f=>{
+  if(f&&f.data&&f.data.includes(",")){
+   const [meta,b64]=f.data.split(",");
+   const mime=f.mime||((/data:([^;]+)/.exec(meta)||[])[1])||"image/jpeg";
+   parts.push({inlineData:{mimeType:mime,data:b64}});
+  }
+ });
  return parts;
 }
 async function callGemini(contents){
@@ -1047,19 +1064,19 @@ if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
  if(!navigator.onLine){showToast("📴 目前離線，請改用「一鍵複製」或連網後再試");return}
  const btn=$("#aiRunBtn"),fWrap=$("#aiFollowWrap");
  btn.disabled=true;btn.textContent="AI 分析中…";
- const qText=$("#aiQ").value.trim(),imgSnap=aiInitImg;
+ const qText=$("#aiQ").value.trim(),filesSnap=[...aiInitFiles];
  aiHist=[];aiDisplay=[];if(fWrap)fWrap.hidden=true;
  const promptTxt=buildAiPrompt(aiScope,qText);
- if(qText||imgSnap)aiDisplay.push({role:"user",text:qText||(imgSnap?"（已上傳圖片詢問）":""),img:imgSnap});
+ if(qText||filesSnap.length)aiDisplay.push({role:"user",text:qText||`（已附加 ${filesSnap.length} 個檔案）`,files:filesSnap});
  renderAiThread("⏳ 正在用免費額度（gemini-3.5-flash-lite）分析中…");
  try{
-  const nextContents=[{role:"user",parts:makeParts(promptTxt,imgSnap)}];
+  const nextContents=[{role:"user",parts:makeParts(promptTxt,filesSnap)}];
   const res=await callGemini(nextContents);
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
    aiHist=[...nextContents,{role:"model",parts:[{text:res.ans}]}];
    aiDisplay.push({role:"model",text:res.ans});
-   aiInitImg=null;renderAiImgPrev("#aiImgPrev",null);
+   aiInitFiles=[];renderAiMediaPrev("#aiImgPrev",aiInitFiles);
    renderAiThread();updateAiFab();
    if(fWrap)fWrap.hidden=false;
   }
@@ -1069,15 +1086,15 @@ if($("#aiRunBtn"))$("#aiRunBtn").addEventListener("click",async()=>{
 async function sendAiFollow(){
  if(!auth||!st.aikey||!st.aikey.trim()||!aiHist.length)return;
  const inp=$("#aiFollowIn"),btn=$("#aiFollowBtn");
- const q=inp.value.trim(),imgSnap=aiFollowImg;
- if(!q&&!imgSnap)return;
+ const q=inp.value.trim(),filesSnap=[...aiFollowFiles];
+ if(!q&&!filesSnap.length)return;
  if(!navigator.onLine){showToast("📴 目前離線，無法繼續追問");return}
- inp.value="";aiFollowImg=null;renderAiImgPrev("#aiFollowImgPrev",null);
+ inp.value="";aiFollowFiles=[];renderAiMediaPrev("#aiFollowImgPrev",aiFollowFiles);
  inp.disabled=true;btn.disabled=true;btn.textContent="思考中…";
- aiDisplay.push({role:"user",text:q||"（附圖追問）",img:imgSnap});
+ aiDisplay.push({role:"user",text:q||`（附檔追問 ${filesSnap.length} 個）`,files:filesSnap});
  renderAiThread("⏳ AI 正在思考回覆…");
  try{
-  const nextContents=[...aiHist,{role:"user",parts:makeParts(q||"請幫我看這張圖片並回答重點。",imgSnap)}];
+  const nextContents=[...aiHist,{role:"user",parts:makeParts(q||"請幫我看附加的圖片／影片並回答重點。",filesSnap)}];
   const res=await callGemini(nextContents);
   if(res.err){aiDisplay.push({role:"model",text:res.err});renderAiThread()}
   else{
@@ -1132,7 +1149,7 @@ initOfflineStat();
 if($("#offlineBtn"))$("#offlineBtn").addEventListener("click",async()=>{
  const btn=$("#offlineBtn"),bar=$("#offlineBar"),pct=$("#offlinePct"),stat=$("#offlineStat");
  btn.disabled=true;stat.textContent="正在整理所有圖片與檔案清單…";
- const urls=new Set(["./","./index.html","./data.js?v=37","./app.js?v=37","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
+ const urls=new Set(["./","./index.html","./data.js?v=39","./app.js?v=39","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"]);
  live("itin").forEach(s=>(s.imgs||[]).forEach(im=>{if(im.url&&!/^https?:\/\//i.test(im.url))urls.add(im.url)}));
  const cloudImgs=[];
  if(auth){
@@ -1214,7 +1231,7 @@ checkVersionUpdates(false);
 if("serviceWorker" in navigator&&location.protocol==="https:"){
  const hadCtrl=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtrl)checkVersionUpdates(true)});
- navigator.serviceWorker.register("sw.js?v=37").then(reg=>{
+ navigator.serviceWorker.register("sw.js?v=39").then(reg=>{
   reg.addEventListener("updatefound",()=>{
    const nw=reg.installing;if(!nw)return;
    nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)checkVersionUpdates(true)});
